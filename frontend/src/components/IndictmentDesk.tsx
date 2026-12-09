@@ -1,0 +1,104 @@
+import React from "react";
+import { Gavel } from "lucide-react";
+import { PresetClaim } from "../types";
+
+interface IndictmentDeskProps {
+  claimInput: string;
+  onClaimInputChange: (value: string) => void;
+  onOpenTrial: (claim: string) => void;
+  presets: PresetClaim[];
+  isLoading: boolean;
+  activeClaim?: string;
+}
+
+export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
+  claimInput,
+  onClaimInputChange,
+  onOpenTrial,
+  presets,
+  isLoading,
+  activeClaim,
+}) => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (claimInput.trim().length >= 5 && !isLoading) {
+      onOpenTrial(claimInput.trim());
+    }
+  };
+
+  return (
+    <section className="py-5 border-b-2 border-[var(--rule-dark)]">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-docket text-[11px] uppercase tracking-[0.18em] text-[var(--crimson)] font-bold">
+          STAGE I • LEAD INDICTMENT &amp; DOCKET FILING
+        </span>
+        <span className="font-docket text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+          SUBMIT ANY VIRAL CLAIM, STATISTIC, OR POLICY SLOGAN FOR ADVERSARIAL AUDIT
+        </span>
+      </div>
+
+      {/* Inline Ink-Bordered Filing Box */}
+      <form onSubmit={handleSubmit} className="border border-[var(--rule-dark)] bg-[var(--paper-inset)] p-3 sm:p-4">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch">
+          <input
+            type="text"
+            value={claimInput}
+            onChange={(e) => onClaimInputChange(e.target.value)}
+            placeholder='Paste or type a viral claim (e.g., "A ₹500 congestion tax will cut urban traffic emissions by 40%...")'
+            aria-label="Viral claim or statistic to audit"
+            className="flex-1 bg-[var(--paper)] border border-[var(--rule-dark)] px-3.5 py-2.5 font-editorial text-lg text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:italic focus:outline-none focus:border-2"
+            disabled={isLoading}
+          />
+          <button
+            type="submit"
+            disabled={isLoading || claimInput.trim().length < 5}
+            className="bg-[var(--ink)] text-[var(--paper)] border border-[var(--rule-dark)] px-6 py-2.5 font-docket text-xs uppercase tracking-[0.16em] font-bold hover:bg-[var(--crimson)] hover:border-[var(--crimson)] hover:text-[var(--cream)] disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 transition-colors"
+          >
+            <Gavel className="w-4 h-4" />
+            {isLoading ? "CONVENING BENCH..." : "OPEN TRIBUNAL"}
+          </button>
+        </div>
+      </form>
+
+      {/* 4 Indexed Front-Page Briefs */}
+      <div className="mt-4 pt-3 border-t border-[var(--rule)]">
+        <div className="font-docket text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] mb-2.5">
+          INDEXED FRONT-PAGE BRIEFS — CLICK ANY DOCKET TO CONVENE IMMEDIATELY:
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--rule)] border border-[var(--rule)]">
+          {presets.map((preset) => {
+            const isSelected = activeClaim?.toLowerCase() === preset.claim.toLowerCase();
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={isLoading}
+                onClick={() => {
+                  onClaimInputChange(preset.claim);
+                  onOpenTrial(preset.claim);
+                }}
+                className={`text-left p-3 cursor-pointer transition-colors flex flex-col justify-between gap-2 ${
+                  isSelected
+                    ? "bg-[var(--paper-inset)] border-b-2 border-b-[var(--rule-dark)]"
+                    : "bg-[var(--paper)] hover:bg-[var(--paper-inset)]"
+                }`}
+              >
+                <div>
+                  <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--crimson)] font-bold mb-1">
+                    {preset.kicker}
+                  </div>
+                  <p className="font-editorial text-sm leading-snug text-[var(--ink)] font-medium">
+                    “{preset.claim}”
+                  </p>
+                </div>
+                <div className="font-docket text-[10px] uppercase tracking-wider text-[var(--ink-muted)] pt-1 border-t border-[var(--rule)]">
+                  FILE: {preset.tag}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+};

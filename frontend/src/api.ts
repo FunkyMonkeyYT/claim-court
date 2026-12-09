@@ -1,0 +1,172 @@
+import {
+  AgentKey,
+  AdvocateOutput,
+  AuditorOutput,
+  ClaimDecomposition,
+  CrossExamEntry,
+  EconomistOutput,
+  JuryVote,
+  MutationHop,
+  PresetClaim,
+  TrialOpenResponse,
+  VerdictResponse,
+} from "./types";
+
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+interface CrossExamineApiResponse {
+  agent: AgentKey;
+  agent_title: string;
+  question: string;
+  response: string;
+}
+
+async function handleJson<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function fetchHealth(): Promise<{ status: string; demo_mode: boolean; gemini_configured: boolean }> {
+  const res = await fetch(`${API_BASE}/api/health`);
+  return handleJson(res);
+}
+
+export async function fetchPresets(): Promise<PresetClaim[]> {
+  const res = await fetch(`${API_BASE}/api/presets`);
+  const data = await handleJson<{ presets: PresetClaim[] }>(res);
+  return data.presets;
+}
+
+export async function openTrial(claim: string, useCache = true): Promise<TrialOpenResponse> {
+  const res = await fetch(`${API_BASE}/api/trial/open`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ claim, use_cache: useCache }),
+  });
+  return handleJson<TrialOpenResponse>(res);
+}
+
+export interface StreamTrialHandlers {
+  onMeta: (meta: { docket_number: string; claim: string; demo_mode_used: boolean; cache_hit?: boolean }) => void;
+  onDecomposition: (data: ClaimDecomposition) => void;
+  onAdvocate: (data: AdvocateOutput) => void;
+  onAuditor: (data: AuditorOutput) => void;
+  onEconomist: (data: EconomistOutput) => void;
+  onChronicle: (data: MutationHop[]) => void;
+  onDone: () => void;
+}
+
+export async function openTrialStream(
+  claim: string,
+  useCache: boolean,
+  handlers: StreamTrialHandlers
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/trial/open/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ claim, use_cache: useCache }),
+  });
+
+  if (!res.ok || !res.body) {
+    const fallback = await openTrial(claim, useCache);
+    handlers.onMeta({
+      docket_number: fallback.docket_number,
+      claim: fallback.claim,
+      demo_mode_used: fallback.demo_mode_used,
+      cache_hit: fallback.cache_hit,
+    });
+    handlers.onDecomposition(fallback.decomposition);
+    handlers.onAdvocate(fallback.advocate);
+    handlers.onAuditor(fallback.auditor);
+    handlers.onEconomist(fallback.economist);
+    handlers.onChronicle(fallback.mutation_chronicle);
+    handlers.onDone();
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() || "";
+
+    for (const part of parts) {
+      let eventName = "message";
+      let dataLine = "";
+      for (const line of part.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLine += line.slice(5).trim();
+        }
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine);
+      if (eventName === "meta") handlers.onMeta(parsed);
+      else if (eventName === "decomposition") handlers.onDecomposition(parsed);
+      else if (eventName === "advocate") handlers.onAdvocate(parsed);
+      else if (eventName === "auditor") handlers.onAuditor(parsed);
+      else if (eventName === "economist") handlers.onEconomist(parsed);
+      else if (eventName === "chronicle") handlers.onChronicle(parsed.mutation_chronicle || []);
+      else if (eventName === "done") handlers.onDone();
+    }
+  }
+}
+
+export async function submitCrossExamine(params: {
+  claim: string;
+  target_agent: AgentKey;
+  question: string;
+  advocate: AdvocateOutput;
+  auditor: AuditorOutput;
+  economist: EconomistOutput;
+}): Promise<CrossExamEntry> {
+  const res = await fetch(`${API_BASE}/api/trial/cross-examine`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await handleJson<CrossExamineApiResponse>(res);
+  return {
+    agent: data.agent,
+    agent_title: data.agent_title,
+    question: data.question,
+    response: data.response,
+  };
+}
+
+export async function requestVerdict(params: {
+  claim: string;
+  user_vote: JuryVote;
+  advocate: AdvocateOutput;
+  auditor: AuditorOutput;
+  economist: EconomistOutput;
+  cross_examinations: CrossExamEntry[];
+}): Promise<VerdictResponse> {
+  const res = await fetch(`${API_BASE}/api/trial/verdict`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      claim: params.claim,
+      user_vote: params.user_vote,
+      advocate: params.advocate,
+      auditor: params.auditor,
+      economist: params.economist,
+      cross_examinations: params.cross_examinations.map((c) => ({
+        agent: c.agent,
+        question: c.question,
+        response: c.response,
+      })),
+    }),
+  });
+  return handleJson<VerdictResponse>(res);
+}
