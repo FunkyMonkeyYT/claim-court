@@ -13,28 +13,28 @@ from models import (
 
 PRESET_CLAIMS: List[Dict[str, str]] = [
     {
-        "id": "congestion-tax",
-        "kicker": "BRIEF I • URBAN MOBILITY",
-        "claim": "A ₹500 congestion tax on city-center cars will cut urban traffic emissions by 40% within six months.",
-        "tag": "Cobra Effect / Substitution",
+        "id": "trade-deficit",
+        "kicker": "BRIEF I • MACROECONOMICS",
+        "claim": "A trade deficit automatically means a country is losing money and getting poorer.",
+        "tag": "BALANCE OF PAYMENTS / CAPITAL FLOWS",
     },
     {
-        "id": "gdp-purchasing-power",
-        "kicker": "BRIEF II • MACROECONOMICS",
-        "claim": "Country X's GDP grew 8.2% this quarter, proving household purchasing power is booming.",
-        "tag": "Nominal vs. Real Trap",
+        "id": "tax-bracket-myth",
+        "kicker": "BRIEF II • PERSONAL FINANCE",
+        "claim": "Moving into a higher tax bracket can make your total after-tax take-home pay shrink.",
+        "tag": "MARGINAL VS. EFFECTIVE RATE",
     },
     {
-        "id": "ev-municipal-buses",
-        "kicker": "BRIEF III • ENERGY TRANSITION",
-        "claim": "Switching 100% of municipal buses to EVs immediately eliminates city transport carbon emissions.",
-        "tag": "Scope-2 Lifecycle Omission",
+        "id": "ai-water-grid",
+        "kicker": "BRIEF III • TECH & AI",
+        "claim": "Every single AI query wastes a full bottle of water and directly strains the power grid.",
+        "tag": "PER-QUERY VS. AGGREGATE SCALE",
     },
     {
-        "id": "renewable-electricity-spike",
-        "kicker": "BRIEF IV • GRID ECONOMICS",
-        "claim": "A viral chart claiming renewable energy subsidies caused a 300% spike in retail electricity bills.",
-        "tag": "Baseline & Gas Shock Omission",
+        "id": "ten-percent-brain",
+        "kicker": "BRIEF IV • EVERYDAY SCIENCE",
+        "claim": "Humans only use 10% of their brain at any given time.",
+        "tag": "NEUROLOGY MYTH / FUNCTIONAL MAPPING",
     },
 ]
 
@@ -51,81 +51,78 @@ PRESET_TRIALS: Dict[str, TrialOpenResponse] = {
         demo_mode_used=True,
         cache_hit=True,
         decomposition=ClaimDecomposition(
-            core_assertion="A ₹500 city-center car toll will cut urban traffic emissions by 40%.",
-            claimed_metric_timeframe="40% emissions reduction within 6 months.",
-            hidden_assumption="No perimeter detouring (Cobra Effect) and sufficient peak transit capacity.",
+            core_assertion="Running a goods trade deficit necessarily drains national wealth and makes a country poorer.",
+            claimed_metric_timeframe="Trade balance (Exports minus Imports) equated to net national profit/loss.",
+            hidden_assumption="Capital account inflows, domestic investment returns, and consumer surplus from cheaper imports are zero.",
         ),
         advocate=AdvocateOutput(
-            headline_hook="Pricing the Peak: How Steep Road Tolls Clear Gridlock Faster Than Transit Megaprojects",
+            headline_hook="When Imports Outpace Exports: Why Persistent Trade Deficits Raise Strategic and Industrial Alarms",
             strongest_case=(
-                "Urban congestion is a classic tragedy of the commons: solo motorists impose severe time and exhaust "
-                "externalities on everyone else while paying zero marginal road rent. A ₹500 daily cordon charge forces "
-                "discretionary drivers to internalize that social cost immediately, shifting marginal trips to carpools, "
-                "metro rail, or off-peak hours.\n\n"
-                "Empirical precedents in Stockholm, London, and Singapore demonstrate that cordon pricing produces steep, "
-                "immediate drops in inner-ring vehicle entries—often 18% to 30% within the first quarter—while accelerating "
-                "bus speeds and eliminating stop-and-go idling, where internal-combustion engines emit disproportionately high CO2 and NOx."
+                "In an accounting sense, net exports (X - M) enter directly into the expenditure formula for GDP. "
+                "When a country runs a chronic trade deficit, domestic demand is flowing toward foreign producers rather "
+                "than local factories, which can hollow out regional manufacturing clusters and leave supply chains vulnerable.\n\n"
+                "Moreover, financing an ongoing current-account deficit requires selling domestic assets—such as sovereign bonds, "
+                "real estate, or equity stakes—to foreign creditors, transferring future interest and dividend streams abroad."
             ),
             kernel_of_truth=(
-                "Congestion pricing reliably reduces peak-hour vehicle entries inside a tolled cordon and improves average "
-                "traffic speeds when paired with viable public transit alternatives."
+                "Sustained trade deficits must be balanced by capital inflows or foreign borrowing, and rapid import surges "
+                "can dislocate specific local manufacturing sectors."
             ),
-            persuasion_score=78,
+            persuasion_score=74,
         ),
         auditor=AuditorOutput(
-            misleading_mechanism="Second-Order Blindspot",
+            misleading_mechanism="Accounting Identity Confusion",
             audit_findings=[
-                "Cordon-zone tailpipe drops (15%–22% in London/Stockholm) are conflated with citywide emissions; boundary-skirting detours increase total vehicle-kilometers traveled.",
-                "In cities where metro capacity is already saturated at peak hours, a flat ₹500 fee pushes price-sensitive commuters onto older two-wheelers or unregulated paratransit with higher per-passenger particulate emissions.",
-                "A 6-month 40% citywide emissions cut has no empirical precedent; commercial freight and diesel buses—not private cars—account for the majority of urban transport CO2.",
+                "A trade deficit is not a corporate profit-and-loss statement: the U.S. has run a goods trade deficit every year since 1976 while real GDP per capita more than doubled.",
+                "By balance-of-payments identity, a current-account deficit equals a capital-account surplus—meaning foreign investors are deploying capital into domestic productive assets.",
+                "Imports include intermediate capital goods and lower-cost consumer inputs that raise real household purchasing power and domestic firm productivity.",
             ],
-            missing_variable="Citywide vs. cordon-boundary VKT (vehicle-kilometers traveled) and modal-shift elasticity to high-emission two-wheelers.",
+            missing_variable="Capital-account investment inflows, domestic productivity growth, and consumer-surplus gains from lower import prices.",
             sources=[
                 SourceCitation(
-                    title="OECD / ITF Urban Congestion Pricing Review: Stockholm & London Cordon Effects",
-                    url="https://www.itf-oecd.org/congestion-pricing",
+                    title="IMF Balance of Payments Manual (BPM6): Current Account vs. Capital Account",
+                    url="https://www.imf.org/external/pubs/ft/bop/2007/bopman6.htm",
                 ),
                 SourceCitation(
-                    title="World Bank: Urban Transport Externalities and Modal Substitution in Developing Cities",
-                    url="https://www.worldbank.org/en/topic/transport",
+                    title="Federal Reserve Bank of St. Louis: Trade Deficits and Economic Growth",
+                    url="https://www.stlouisfed.org/publications/regional-economist",
                 ),
             ],
         ),
         economist=EconomistOutput(
             primary_beneficiaries=[
-                "Municipal revenue authorities seeking rapid non-tax-hike fiscal inflows",
-                "Ride-hailing & toll-tech vendors campaigning for camera-gantry contracts",
-                "Advocacy outlets framing complex transit deficits as simple car-ban wins",
+                "Protected domestic industries lobbying for broad import tariffs",
+                "Political campaigns framing complex global supply chains as zero-sum scoreboards",
+                "Mercantilist commentators conflating household budgets with national accounts",
             ],
             cui_bono_analysis=(
-                "A flat ₹500 charge acts as a regressive fiscal instrument that clears road space primarily for high-income "
-                "motorists whose value of time exceeds ₹500, while generating dedicated toll revenue for municipal coffers. "
-                "Politically, announcing a dramatic '40% in six months' target wins immediate environmental headlines without "
-                "funding multi-year bus-lane or suburban rail expansion."
+                "Framing a trade deficit as 'losing money' leverages intuitive household-budget metaphors to build public "
+                "support for tariffs and import quotas. Those barriers shield incumbent domestic producers from price "
+                "competition while quietly passing higher costs onto downstream manufacturers and retail consumers."
             ),
             second_order_distortion=(
-                "Cobra Effect: Drivers detour around the tolled perimeter to avoid the ₹500 gate, lengthening trip distances "
-                "and concentrating idling and emissions along residential ring roads just outside the cordon."
+                "Retaliatory Tariff Spiral: Treating bilateral trade deficits as losses invites retaliatory tariffs that "
+                "raise input costs for domestic exporters and shrink total trade volume."
             ),
         ),
         mutation_chronicle=[
             MutationHop(
                 hop_number=1,
-                platform="Primary Transport Working Paper",
-                headline="Cordon pricing simulation projects 18%–24% peak-hour vehicle reduction inside the 12 sq. km central business district.",
-                distortion_added="Scoped strictly to peak-hour entries inside the central cordon, assuming simultaneous bus frequency upgrades.",
+                platform="Central Bank Balance of Payments Release",
+                headline="Quarterly goods trade deficit widened by $12B alongside $18B in net foreign direct and portfolio investment inflows.",
+                distortion_added="None—reports both sides of the balance-of-payments ledger.",
             ),
             MutationHop(
                 hop_number=2,
-                platform="Policy Blog & Local Wire",
-                headline="New ₹500 congestion fee could slash downtown traffic emissions by up to 40% under optimal transit shift.",
-                distortion_added="Substituted modeled peak-cordon tailpipe drop for 'traffic emissions' and dropped the bus-capacity prerequisite.",
+                platform="Political Commentary Wire",
+                headline="Trade gap hits $12B as foreign goods flood domestic market.",
+                distortion_added="Omitted the offsetting capital-account inflows and intermediate-input benefits.",
             ),
             MutationHop(
                 hop_number=3,
-                platform="Viral Social Thread",
-                headline="A ₹500 congestion tax on city-center cars will cut urban traffic emissions by 40% within six months.",
-                distortion_added="Collapsed conditional model into a guaranteed citywide 6-month outcome, erasing boundary-detour leakage.",
+                platform="Viral Social Post",
+                headline="A trade deficit automatically means a country is losing money and getting poorer.",
+                distortion_added="Equated an accounting identity with net national impoverishment.",
             ),
         ],
     ),
@@ -135,77 +132,77 @@ PRESET_TRIALS: Dict[str, TrialOpenResponse] = {
         demo_mode_used=True,
         cache_hit=True,
         decomposition=ClaimDecomposition(
-            core_assertion="8.2% quarterly GDP growth proves household purchasing power is booming.",
-            claimed_metric_timeframe="8.2% GDP growth this quarter.",
-            hidden_assumption="Headline GDP is real (inflation-adjusted) and distributed evenly to median households.",
+            core_assertion="Earning enough to enter a higher tax bracket can reduce total net after-tax income.",
+            claimed_metric_timeframe="Total take-home pay before vs. after crossing a statutory tax bracket threshold.",
+            hidden_assumption="The higher tax rate applies retroactively to all prior income rather than only the marginal slice above the threshold.",
         ),
         advocate=AdvocateOutput(
-            headline_hook="Output Surges 8.2%: Why Broad Macro Expansion Signals Rising Wage and Credit Capacity",
+            headline_hook="Why Workers Fear the Next Bracket: Benefit Cliffs and Surcharges Complicate Simple Tax Math",
             strongest_case=(
-                "An 8.2% quarterly GDP print—even before granular sectoral decomposition—reflects vigorous aggregate demand, "
-                "expanding corporate order books, and heightened fiscal or investment velocity. Historically, sustained high-single-digit "
-                "output growth tightens labor markets, bids up nominal wages, and expands formal employment.\n\n"
-                "For households, rising aggregate national income creates the tax base for public transfers and fuels consumer "
-                "credit expansion, enabling durable-goods purchases that were deferred during slower quarters."
+                "While pure progressive income-tax brackets only tax marginal dollars, workers often experience real-world "
+                "'effective marginal tax rates' above 100% when crossing income thresholds triggers abrupt phase-outs of "
+                "means-tested benefits, childcare subsidies, or healthcare credits.\n\n"
+                "In those specific welfare-cliff zones—or when a lump-sum surcharge kicks in at a rigid cliff—earning an "
+                "extra $1,000 in gross pay can genuinely leave a household with less net disposable cash after taxes and lost transfers."
             ),
             kernel_of_truth=(
-                "Strong headline GDP growth indicates expanding aggregate production and total nominal income across the economy."
+                "Abrupt phase-outs of means-tested benefits or tax-credit cliffs can occasionally create net income dips "
+                "near specific eligibility thresholds."
             ),
-            persuasion_score=72,
+            persuasion_score=68,
         ),
         auditor=AuditorOutput(
-            misleading_mechanism="Nominal vs. Real Trap",
+            misleading_mechanism="Marginal vs. Effective Rate Fallacy",
             audit_findings=[
-                "Headline 8.2% growth without specifying the GDP deflator conflates inflation-driven nominal expansion with real volume growth; at 6% inflation, real growth is roughly 2.2%.",
-                "Quarterly annualized vs. year-over-year base effects: rebounding from a depressed prior-year quarter artificially inflates percentage growth.",
-                "GDP is an aggregate sum, not a median: capital-intensive exports or financial-sector gains can lift GDP while median real household wages stagnate.",
+                "In progressive income-tax systems (US, UK, EU, India, Canada), a higher bracket rate applies ONLY to the portion of income above the bracket floor—never to prior dollars.",
+                "Example: If $50,000–$100,000 is taxed at 22% and >$100,000 at 24%, earning $101,000 taxes only the extra $1,000 at 24% ($240), leaving $760 more take-home pay.",
+                "Paycheck withholding spikes on a single bonus check are often mistaken for permanent bracket losses, even though excess withholding is refunded at filing.",
             ],
-            missing_variable="CPI-adjusted median household wage growth, GDP deflator, and Gini/quintile income distribution.",
+            missing_variable="Marginal bracket slice definition vs. average effective tax rate, and temporary payroll withholding vs. annual tax liability.",
             sources=[
                 SourceCitation(
-                    title="IMF World Economic Outlook: Nominal vs. Real GDP and Deflator Methodology",
-                    url="https://www.imf.org/en/Publications/WEO",
+                    title="IRS Tax Brackets & Marginal Tax Rates Explained",
+                    url="https://www.irs.gov/filing/federal-income-tax-rates-and-brackets",
                 ),
                 SourceCitation(
-                    title="OECD: Household Disposable Income vs. Headline GDP Divergence",
-                    url="https://www.oecd.org/en/data/indicators/household-disposable-income.html",
+                    title="Tax Foundation: Marginal vs. Effective Income Tax Rates",
+                    url="https://taxfoundation.org/taxedu/glossary/marginal-tax-rate/",
                 ),
             ],
         ),
         economist=EconomistOutput(
             primary_beneficiaries=[
-                "Incumbent finance ministries campaigning ahead of electoral cycles",
-                "Equity-market strategists pitching domestic consumption rallies",
-                "Financial media optimizing for bullish macro headlines",
+                "Viral personal-finance accounts monetizing tax anxiety and outrage",
+                "Anti-tax advocacy campaigns framing progressive rates as punitive traps",
+                "Paid tax-prep platforms selling bracket-avoidance consultations",
             ],
             cui_bono_analysis=(
-                "Conflating aggregate output with household purchasing power allows policymakers to claim broad-based prosperity "
-                "using a single macro figure, deflecting scrutiny from food/housing inflation or stagnant median wages. Asset "
-                "holders and equity desks benefit as retail sentiment shifts risk-on."
+                "Convincing wage earners that a raise could shrink their paycheck drives engagement on social feeds and "
+                "fuels broad political opposition to higher top marginal brackets—even among households far below those tiers."
             ),
             second_order_distortion=(
-                "Policy Misallocation: Treating nominal or top-heavy GDP growth as proof of household resilience delays targeted "
-                "cost-of-living relief and encourages premature monetary tightening or subsidy cuts."
+                "Labor Supply Distortion: Workers turn down overtime, bonuses, or promotions out of fear of crossing a "
+                "tax bracket, forfeiting real net income."
             ),
         ),
         mutation_chronicle=[
             MutationHop(
                 hop_number=1,
-                platform="National Statistics Quarterly Bulletin",
-                headline="Nominal GDP rose 8.2% YoY in Q3; real GDP adjusted by the 5.4% implicit deflator grew 2.7%, led by industrial exports.",
-                distortion_added="None—explicitly separates nominal, real, and sectoral drivers.",
+                platform="Statutory Tax Schedule",
+                headline="Income above $100,000 is taxed at a 24% marginal rate; income below remains taxed at 10%–22%.",
+                distortion_added="None—explicitly scopes the higher rate to marginal income above the threshold.",
             ),
             MutationHop(
                 hop_number=2,
-                platform="Market Commentary Wire",
-                headline="Economy posts blistering 8.2% growth this quarter on resilient demand.",
-                distortion_added="Dropped 'nominal' and the 5.4% deflator, attributing export-led output to domestic demand.",
+                platform="Payroll Watercooler Advice",
+                headline="Careful taking that overtime—it'll bump you into the 24% bracket and shrink your paycheck.",
+                distortion_added="Confused temporary bonus withholding with permanent marginal tax math.",
             ),
             MutationHop(
                 hop_number=3,
-                platform="Viral Political Infographic",
-                headline="Country X's GDP grew 8.2% this quarter, proving household purchasing power is booming.",
-                distortion_added="Equated aggregate nominal output directly with median household purchasing power.",
+                platform="Viral Finance Reel",
+                headline="Moving into a higher tax bracket can make your total after-tax take-home pay shrink.",
+                distortion_added="Stated a mathematical impossibility for standard progressive income brackets as a general rule.",
             ),
         ],
     ),
@@ -215,77 +212,77 @@ PRESET_TRIALS: Dict[str, TrialOpenResponse] = {
         demo_mode_used=True,
         cache_hit=True,
         decomposition=ClaimDecomposition(
-            core_assertion="100% EV municipal buses immediately eliminate city transport carbon emissions.",
-            claimed_metric_timeframe="100% immediate elimination of transport CO2.",
-            hidden_assumption="Zero Scope-2 grid generation emissions and zero Scope-3 battery debt.",
+            core_assertion="Each individual AI prompt consumes a full bottle of water and directly strains the electrical grid.",
+            claimed_metric_timeframe="Per-query water (~500 mL) and power impact vs. aggregate data-center load.",
+            hidden_assumption="A session-level estimate (20–50 queries) or worst-case training figure equals every single prompt's marginal footprint.",
         ),
         advocate=AdvocateOutput(
-            headline_hook="Zero Tailpipe Exhaust: Electrifying Transit Fleets Strips Diesel PM2.5 From Street-Level Air",
+            headline_hook="Invisible Infrastructure: Why Millions of AI Prompts Add Up to Real Water and Grid Pressures",
             strongest_case=(
-                "Diesel transit buses operate 12 to 16 hours daily in dense, low-ventilation urban corridors where pedestrian "
-                "exposure to nitrogen oxides and fine particulate matter (PM2.5) is highest. Replacing 100% of those buses with "
-                "battery-electric coaches immediately eliminates street-level tailpipe exhaust along every bus route.\n\n"
-                "Moreover, electric drivetrains convert roughly 80%–85% of grid energy into motion compared to 25%–35% thermal "
-                "efficiency in diesel engines, yielding substantial net energy savings even before the power grid fully decarbonizes."
+                "While a single text prompt is small in isolation, generative AI operates at massive daily query volumes "
+                "concentrated in specific hyperscale data-center corridors. Evaporative cooling towers in arid regions draw "
+                "substantial municipal water during summer peaks, and utilities in Northern Virginia and Dublin have "
+                "flagged data-center load growth as a primary driver of new transmission upgrades.\n\n"
+                "Highlighting per-query resource use makes an abstract cloud service tangible to everyday users."
             ),
             kernel_of_truth=(
-                "Electric buses eliminate 100% of street-level tailpipe emissions and outperform diesel buses on tank-to-wheel energy efficiency."
+                "Aggregate AI data-center expansion creates localized electricity-grid and cooling-water demand in "
+                "concentrated regions."
             ),
-            persuasion_score=84,
+            persuasion_score=76,
         ),
         auditor=AuditorOutput(
-            misleading_mechanism="Denominator Trick",
+            misleading_mechanism="Per-Query vs. Aggregate Conflation",
             audit_findings=[
-                "Tailpipe (Scope 1) emissions drop to zero, but charging-grid (Scope 2) emissions remain proportional to coal/gas generation share—often 55%–75% of grid mix in developing grids.",
-                "Battery manufacturing (Scope 3) introduces an upfront carbon debt of 40–70 tonnes CO2e per 300 kWh bus pack, taking 2–4 years of operation to break even on a coal-heavy grid.",
-                "Nighttime depot charging often coincides with baseload coal dispatch rather than midday solar peaks unless paired with dedicated storage.",
+                "The viral 'one 500 mL bottle of water' figure comes from a 2023 UC Riverside study estimating consumption for a 10–50 prompt conversation (about 10–50 mL per query), not a single query.",
+                "Modern inference on optimized flash/small models uses ~0.3–1.0 Wh per text query—comparable to running a 10W LED bulb for 2–6 minutes, not straining the grid per prompt.",
+                "Total global data centers account for ~1.5% of world electricity demand; localized grid strain comes from clustered hyperscale campuses and model training runs, not individual prompts.",
             ],
-            missing_variable="Regional grid carbon intensity (gCO2e/kWh) during overnight depot charging hours and battery manufacturing Scope-3 debt.",
+            missing_variable="Per-query vs. multi-turn conversation denominator, model size (flash vs. frontier), and closed-loop vs. evaporative cooling.",
             sources=[
                 SourceCitation(
-                    title="IEA Global EV Outlook: Well-to-Wheel Lifecycle Emissions of Heavy-Duty Buses",
-                    url="https://www.iea.org/reports/global-ev-outlook-2024",
+                    title="IEA Electricity 2024: Data Centres and AI Energy Demand",
+                    url="https://www.iea.org/reports/electricity-2024",
                 ),
                 SourceCitation(
-                    title="ICCT: Lifecycle Greenhouse Gas Emissions of Electric vs. Diesel Buses",
-                    url="https://theicct.org/publication/lifecycle-ghg-buses/",
+                    title="Making AI Less 'Thirsty': Uncovering and Addressing the Secret Water Footprint of AI Models",
+                    url="https://arxiv.org/abs/2304.03271",
                 ),
             ],
         ),
         economist=EconomistOutput(
             primary_beneficiaries=[
-                "Municipal administrations seeking instant 'Net-Zero Transit' press releases",
-                "Electric bus OEMs and depot-charging infrastructure contractors",
-                "Utility incumbents selling off-peak coal baseload without grid-cleanliness mandates",
+                "Viral clickbait publishers framing everyday tech habits as moral emergencies",
+                "Incumbent SaaS competitors seeking regulatory friction on AI startups",
+                "Attention-driven commentators substituting individual guilt for grid-policy reform",
             ],
             cui_bono_analysis=(
-                "Counting only tailpipe emissions lets city officials claim '100% emission-free transport' on procurement day "
-                "while outsourcing the carbon accounting to state power utilities. Bus manufacturers capture high-margin capex "
-                "contracts without performance clauses tied to renewable power purchase agreements."
+                "Inflating the per-query footprint by 20x–50x turns a nuanced infrastructure planning challenge (clean baseload "
+                "and closed-loop cooling) into a viral moral panic aimed at individual users."
             ),
             second_order_distortion=(
-                "Carbon Displacement: Cities exhaust transit budgets on fleet electrification while under-investing in bus-rapid-transit "
-                "lanes and clean-grid PPAs, locking in coal-powered charging for a decade."
+                "Misplaced Policy Focus: Focusing on individual prompt abstinence rather than utility interconnection queues, "
+                "closed-loop cooling mandates, and clean-energy PPAs delays actual grid decarbonization."
             ),
         ),
         mutation_chronicle=[
             MutationHop(
                 hop_number=1,
-                platform="Transit Authority Press Release",
-                headline="Full fleet electrification eliminates 100% of tailpipe exhaust emissions from municipal bus corridors.",
-                distortion_added="Accurately scopes claim to tailpipe exhaust, though omits upstream grid generation.",
+                platform="Academic Preprint (Li et al., 2023)",
+                headline="A conversation of 10–50 GPT-3 queries may consume roughly 500 mL of water depending on data-center cooling.",
+                distortion_added="None—explicitly scoped to a 10–50 query session on older hardware.",
             ),
             MutationHop(
                 hop_number=2,
-                platform="Cleantech Trade Newsletter",
-                headline="All-electric bus fleet wipes out city bus carbon footprint on day one.",
-                distortion_added="Conflated zero tailpipe exhaust with zero lifecycle carbon footprint.",
+                platform="Tech News Summary",
+                headline="Chatting with AI drinks up a bottle of water and spikes data-center power.",
+                distortion_added="Blurred session-level water usage and regional grid growth.",
             ),
             MutationHop(
                 hop_number=3,
-                platform="Viral Climate Post",
-                headline="Switching 100% of municipal buses to EVs immediately eliminates city transport carbon emissions.",
-                distortion_added="Expanded 'bus tailpipe' to 'city transport carbon emissions' and added 'immediately', erasing Scope-2/3.",
+                platform="Viral Social Post",
+                headline="Every single AI query wastes a full bottle of water and directly strains the power grid.",
+                distortion_added="Multiplied the per-query footprint by 10x–50x and attributed grid strain to single prompts.",
             ),
         ],
     ),
@@ -295,78 +292,76 @@ PRESET_TRIALS: Dict[str, TrialOpenResponse] = {
         demo_mode_used=True,
         cache_hit=True,
         decomposition=ClaimDecomposition(
-            core_assertion="Renewable energy subsidies caused a 300% spike in retail electricity bills.",
-            claimed_metric_timeframe="300% retail bill spike (post-2020 baseline).",
-            hidden_assumption="No confounding wholesale natural-gas price shock or pandemic trough baseline.",
+            core_assertion="90% of the human brain sits idle or unused at any given moment.",
+            claimed_metric_timeframe="10% active brain utilization at any given time.",
+            hidden_assumption="Functional brain imaging shows 90% of regions are dormant rather than dynamically active across tasks.",
         ),
         advocate=AdvocateOutput(
-            headline_hook="Subsidy Costs Surface on Retail Bills: How Grid-Balancing Levies Compound Household Tariffs",
+            headline_hook="Untapped Cognitive Potential: Why a Century-Old Metaphor Still Captivates Self-Help Culture",
             strongest_case=(
-                "The viral chart highlights a genuine accounting reality: rapid wind and solar deployment requires transmission "
-                "upgrades, frequency-stabilization reserves, and feed-in tariff surcharges that utilities frequently pass through "
-                "to retail ratepayers as fixed network or policy levies.\n\n"
-                "Because residential consumers cannot easily hedge wholesale volatility, non-bypassable green levies appear as a "
-                "visible line item on monthly bills, creating a direct correlation in public data between rising renewable capacity "
-                "and higher retail tariffs."
+                "While literal neuroanatomy contradicts the 10% figure, the phrase persists as a metaphor for untapped "
+                "cognitive reserve and neuroplasticity. At any single millisecond, not every neuron fires simultaneously—"
+                "which would actually cause a seizure—and humans routinely operate far below their trained skill ceiling "
+                "in memory, focus, and deliberate practice."
             ),
             kernel_of_truth=(
-                "Retail electricity bills do include grid-integration and policy-levy surcharges alongside wholesale generation costs."
+                "Sparse neural coding means only a subset of neurons fire at full spike rate simultaneously, and humans "
+                "can improve cognitive skills through training."
             ),
-            persuasion_score=69,
+            persuasion_score=54,
         ),
         auditor=AuditorOutput(
-            misleading_mechanism="Cherry-Picked Timeframe",
+            misleading_mechanism="Neurology Myth / Misattributed Quote",
             audit_findings=[
-                "The chart's 300% spike anchors on an unusually low 2020 pandemic-lockdown demand trough and peaks during the 2022–2023 imported natural-gas price shock.",
-                "Wholesale marginal pricing (merit-order effect) meant gas-fired peaker plants set the clearing price for the entire grid—accounting for ~75% of the bill surge.",
-                "In markets with high renewable penetration, solar/wind merit-order effects actually suppressed wholesale daytime prices compared to fossil-only counterfactuals.",
+                "fMRI and PET scans show that virtually 100% of the brain is active over the course of a normal day, with even sleep showing widespread cortical and brainstem activity.",
+                "Evolutionary biology rules out carrying 90% dead weight: the brain is ~2% of body mass yet consumes ~20% of resting metabolic energy.",
+                "Damage to almost any small brain region causes measurable sensory, motor, or cognitive deficits—impossible if 90% were unused.",
             ],
-            missing_variable="Imported LNG/natural-gas spot price index (TTF/Henry Hub) and the 2020 pandemic demand-trough baseline.",
+            missing_variable="Whole-day functional MRI activation maps vs. instantaneous sparse neural firing.",
             sources=[
                 SourceCitation(
-                    title="ACER / European Commission: Drivers of 2022–2023 Retail Electricity Price Spikes",
-                    url="https://www.acer.europa.eu/electricity/market-monitoring",
+                    title="Association for Psychological Science: Do We Really Use Only 10% of Our Brains?",
+                    url="https://www.psychologicalscience.org/uncategorized/myth-we-only-use-10-of-our-brains.html",
                 ),
                 SourceCitation(
-                    title="IEA Electricity Market Report: Marginal Gas Pricing vs. Renewable Levies",
-                    url="https://www.iea.org/reports/electricity-2024",
+                    title="Scientific American: Do People Only Use 10 Percent of Their Brains?",
+                    url="https://www.scientificamerican.com/article/do-people-only-use-10-percent-of-their-brains/",
                 ),
             ],
         ),
         economist=EconomistOutput(
             primary_beneficiaries=[
-                "Fossil-fuel trade associations lobbying against clean-energy tax credits",
-                "Outrage-driven media accounts monetizing utility-bill anxiety",
-                "Partisan campaigns seeking a single scapegoat for inflation",
+                "Self-help authors and 'brain-training' apps selling cognitive-unlocking subscriptions",
+                "Nootropic supplement marketers promising to activate 'dormant' brain capacity",
+                "Pop-sci entertainment franchises using the trope as a plot device",
             ],
             cui_bono_analysis=(
-                "Blaming renewable subsidies for a fossil-fuel price shock protects incumbent gas generators from scrutiny over "
-                "windfall marginal-pricing profits while mobilizing ratepayer anger against clean-energy mandates. The chart's "
-                "dramatic 300% slope is engineered for maximum viral shareability among inflation-stressed households."
+                "The 10% myth is commercially lucrative: if consumers believe 90% of their brain is locked behind a switch, "
+                "they are far more likely to buy nootropics, memory courses, and productivity subscriptions."
             ),
             second_order_distortion=(
-                "Policy Backlash: Freezing renewable buildout in response to a gas-driven price spike prolongs dependence on "
-                "volatile imported fossil fuels, worsening future household bill shocks."
+                "Pseudoscience Consumption: Consumers spend money on unproven cognitive supplements instead of evidence-based "
+                "habits like sleep, aerobic exercise, and deliberate practice."
             ),
         ),
         mutation_chronicle=[
             MutationHop(
                 hop_number=1,
-                platform="Energy Regulator Annual Tariff Table",
-                headline="Retail tariffs rose sharply from 2020 lows due to wholesale gas spikes, alongside a 4% grid-levy adjustment.",
-                distortion_added="Separates wholesale fossil-fuel spike from minor network levy.",
+                platform="Early 1900s Psychology Essays (William James)",
+                headline="Humans make use of only a small part of their possible mental and physical resources.",
+                distortion_added="A figurative remark about unrealized human potential.",
             ),
             MutationHop(
                 hop_number=2,
-                platform="Partisan Commentary Column",
-                headline="Electricity bills tripled since green subsidies ramped up in 2020—ratepayers foot the bill.",
-                distortion_added="Anchored on the 2020 lockdown trough and juxtaposed renewable capacity against total bill growth.",
+                platform="1936 Dale Carnegie Preface",
+                headline="Professor William James used to say that the average person develops only 10% of their latent mental ability.",
+                distortion_added="Converted a qualitative metaphor into a specific '10%' figure.",
             ),
             MutationHop(
                 hop_number=3,
-                platform="Viral Chart Post",
-                headline="A viral chart claiming renewable energy subsidies caused a 300% spike in retail electricity bills.",
-                distortion_added="Converted temporal correlation into sole causation, erasing the natural-gas price shock.",
+                platform="Pop-Culture & Supplement Ads",
+                headline="Humans only use 10% of their brain at any given time.",
+                distortion_added="Mutated 'mental potential' into literal anatomical brain inactivity.",
             ),
         ],
     ),
@@ -489,45 +484,45 @@ def get_demo_verdict(
 ) -> VerdictOutput:
     key = claim.strip().lower()
     if key == PRESET_CLAIMS[0]["claim"].lower():
-        score = 38
+        score = 34
+        classification = "METHODOLOGICAL / SCOPE MISMATCH"
+        ruling = (
+            "The Court finds that equating a goods trade deficit with 'losing money' misreads the balance-of-payments ledger. "
+            "(a) Credible national-accounts benchmarks show a current-account deficit is offset by capital-account investment inflows "
+            "and consumer gains from lower-cost imports. (b) Conflicting narratives arise because bilateral trade balances omit services, "
+            "capital returns, and intermediate productivity inputs. (c) Inspecting net national wealth and real GDP per capita settles the claim."
+        )
+        corrected = "A trade deficit reflects net goods imports offset by foreign capital inflows, not an automatic loss of national wealth."
+    elif key == PRESET_CLAIMS[1]["claim"].lower():
+        score = 18
+        classification = "EMPIRICALLY CONTRADICTED"
+        ruling = (
+            "The Court rules that under standard progressive income-tax brackets, entering a higher bracket cannot shrink total take-home pay. "
+            "(a) Statutory tax schedules apply higher marginal rates strictly to income above the bracket threshold, leaving prior dollars untouched. "
+            "(b) Confusion stems from temporary bonus withholding or rare means-tested benefit cliffs rather than marginal tax math. "
+            "(c) Comparing annual net tax liability across adjacent gross incomes settles the point."
+        )
+        corrected = "Higher marginal tax brackets only apply to income above each threshold, though abrupt benefit cliffs can affect net cash near specific cutoffs."
+    elif key == PRESET_CLAIMS[2]["claim"].lower():
+        score = 42
         classification = "TRUE PREMISE, DISTORTED FRAMING"
         ruling = (
-            "The Court finds that while cordon congestion pricing reliably reduces peak-hour vehicle entries inside a tolled "
-            "zone, the claim's promise of a 40% citywide emissions drop within six months is empirically unsupported. "
-            "It overlooks perimeter detour leakage (the Cobra Effect) and modal substitution onto older two-wheelers where "
-            "transit capacity is constrained. Effective congestion policy requires pairing tolls with dedicated bus-rapid-transit expansion."
+            "The Court finds that while AI data-center growth poses real regional water and power planning challenges, the per-query claim is overstated. "
+            "(a) Credible lifecycle benchmarks place single-prompt text inference at ~10–50 mL of water and <1 Wh of electricity. "
+            "(b) The 'full bottle' figure conflates a 10–50 turn session on older hardware with a single prompt, and regional grid strain stems from clustered campuses. "
+            "(c) Disclosing per-query Wh/mL alongside facility-level PUE and WUE data settles the comparison."
         )
-        corrected = "A ₹500 central cordon fee can cut peak-zone car entries by ~20%, though citywide emissions depend on transit capacity and perimeter detours."
-    elif key == PRESET_CLAIMS[1]["claim"].lower():
-        score = 32
-        classification = "ECONOMICALLY FLAWED"
-        ruling = (
-            "The Court rules that equating an unadjusted 8.2% headline GDP print with booming household purchasing power "
-            "commits a textbook nominal-versus-real fallacy. Without subtracting the GDP deflator and inspecting median "
-            "real wage growth, aggregate output figures mask inflation erosion and top-heavy capital gains. Public reporting "
-            "must pair GDP releases with real disposable household income."
-        )
-        corrected = "Nominal GDP grew 8.2% this quarter, but real household purchasing power depends on inflation-adjusted median wages and price deflators."
-    elif key == PRESET_CLAIMS[2]["claim"].lower():
-        score = 44
-        classification = "TRUE PREMISE, INCOMPLETE SCOPE"
-        ruling = (
-            "The Court affirms that electric buses immediately eliminate street-level tailpipe exhaust (Scope 1), delivering "
-            "substantial urban air-quality gains. However, claiming they 'immediately eliminate city transport carbon emissions' "
-            "omits Scope-2 power-grid emissions and Scope-3 battery manufacturing debt. Full decarbonization requires pairing "
-            "fleet electrification with clean-grid power purchase agreements."
-        )
-        corrected = "Electrifying 100% of municipal buses eliminates street-level tailpipe exhaust immediately, while net carbon cuts track the power grid's clean-energy share."
+        corrected = "Individual AI text queries use a fraction of a watt-hour and ~10–50 mL of water, while aggregate data-center growth drives localized grid and cooling demand."
     elif key == PRESET_CLAIMS[3]["claim"].lower():
-        score = 26
-        classification = "MANIPULATIVE CAUSAL ATTRIBUTION"
+        score = 12
+        classification = "EMPIRICALLY CONTRADICTED"
         ruling = (
-            "The Court finds the viral chart's causal claim severely misleading. Anchoring on the 2020 pandemic demand trough "
-            "and attributing a 300% retail bill surge solely to renewable subsidies erases the dominant role of imported "
-            "natural-gas price shocks under marginal-cost grid pricing. While network levies are real, they represent a minor "
-            "fraction of the observed tariff spike."
+            "The Court finds the 10% brain-usage claim contradicted by modern neuroscience. "
+            "(a) Functional MRI and PET benchmarks confirm virtually all brain regions are active over a normal day, consuming ~20% of resting metabolic energy. "
+            "(b) The myth arose from early 20th-century metaphors about unrealized mental potential being misquoted as anatomical inactivity. "
+            "(c) Whole-day neuroimaging maps and clinical lesion studies settle the claim."
         )
-        corrected = "Retail electricity bills surged sharply from 2020 lows, driven primarily by wholesale natural-gas price shocks alongside modest grid-integration levies."
+        corrected = "Humans use virtually 100% of their brain across daily tasks and sleep, even though only a sparse subset of neurons fires at peak rate at any millisecond."
     else:
         score = 41
         classification = "TRUE PREMISE, NEEDS CONTEXT"

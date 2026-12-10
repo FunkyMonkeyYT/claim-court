@@ -23,28 +23,28 @@ import {
 
 const FALLBACK_PRESETS: PresetClaim[] = [
   {
-    id: "congestion-tax",
-    kicker: "BRIEF I • URBAN MOBILITY",
-    claim: "A ₹500 congestion tax on city-center cars will cut urban traffic emissions by 40% within six months.",
-    tag: "Cobra Effect / Substitution",
+    id: "trade-deficit",
+    kicker: "BRIEF I • MACROECONOMICS",
+    claim: "A trade deficit automatically means a country is losing money and getting poorer.",
+    tag: "BALANCE OF PAYMENTS / CAPITAL FLOWS",
   },
   {
-    id: "gdp-purchasing-power",
-    kicker: "BRIEF II • MACROECONOMICS",
-    claim: "Country X's GDP grew 8.2% this quarter, proving household purchasing power is booming.",
-    tag: "Nominal vs. Real Trap",
+    id: "tax-bracket-myth",
+    kicker: "BRIEF II • PERSONAL FINANCE",
+    claim: "Moving into a higher tax bracket can make your total after-tax take-home pay shrink.",
+    tag: "MARGINAL VS. EFFECTIVE RATE",
   },
   {
-    id: "ev-municipal-buses",
-    kicker: "BRIEF III • ENERGY TRANSITION",
-    claim: "Switching 100% of municipal buses to EVs immediately eliminates city transport carbon emissions.",
-    tag: "Scope-2 Lifecycle Omission",
+    id: "ai-water-grid",
+    kicker: "BRIEF III • TECH & AI",
+    claim: "Every single AI query wastes a full bottle of water and directly strains the power grid.",
+    tag: "PER-QUERY VS. AGGREGATE SCALE",
   },
   {
-    id: "renewable-electricity-spike",
-    kicker: "BRIEF IV • GRID ECONOMICS",
-    claim: "A viral chart claiming renewable energy subsidies caused a 300% spike in retail electricity bills.",
-    tag: "Baseline & Gas Shock Omission",
+    id: "ten-percent-brain",
+    kicker: "BRIEF IV • EVERYDAY SCIENCE",
+    claim: "Humans only use 10% of their brain at any given time.",
+    tag: "NEUROLOGY MYTH / FUNCTIONAL MAPPING",
   },
 ];
 
