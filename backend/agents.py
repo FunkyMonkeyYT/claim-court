@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
-from typing import AsyncGenerator, Dict, List, Tuple
+from typing import AsyncGenerator, Dict, List, Optional, Tuple
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -260,15 +260,34 @@ def _get_cached_trial(claim: str) -> TrialOpenResponse | None:
     return None
 
 
-async def open_trial_agents(claim: str, use_cache: bool = True) -> TrialOpenResponse:
+async def open_trial_agents(
+    claim: str,
+    use_cache: bool = True,
+    source_url: Optional[str] = None,
+    source_title: Optional[str] = None,
+    source_author: Optional[str] = None,
+) -> TrialOpenResponse:
     if use_cache:
         cached = _get_cached_trial(claim)
         if cached is not None:
-            return cached
+            return cached.model_copy(
+                update={
+                    "source_url": source_url or cached.source_url,
+                    "source_title": source_title or cached.source_title,
+                    "source_author": source_author or cached.source_author,
+                }
+            )
 
     client = _get_client()
     if is_demo_mode_forced() or client is None:
-        return get_demo_trial(claim)
+        demo = get_demo_trial(claim)
+        return demo.model_copy(
+            update={
+                "source_url": source_url,
+                "source_title": source_title,
+                "source_author": source_author,
+            }
+        )
 
     demo_fallback = get_demo_trial(claim)
     results = await asyncio.gather(
@@ -281,13 +300,22 @@ async def open_trial_agents(claim: str, use_cache: bool = True) -> TrialOpenResp
     )
     dec_res, adv_res, aud_res, eco_res, chr_res = results
     if all(isinstance(r, BaseException) for r in results):
-        return demo_fallback
+        return demo_fallback.model_copy(
+            update={
+                "source_url": source_url,
+                "source_title": source_title,
+                "source_author": source_author,
+            }
+        )
 
     trial = TrialOpenResponse(
         docket_number=_docket_for_claim(claim),
         claim=claim,
         demo_mode_used=False,
         cache_hit=False,
+        source_url=source_url,
+        source_title=source_title,
+        source_author=source_author,
         decomposition=demo_fallback.decomposition if isinstance(dec_res, BaseException) else dec_res,
         advocate=demo_fallback.advocate if isinstance(adv_res, BaseException) else adv_res,
         auditor=demo_fallback.auditor if isinstance(aud_res, BaseException) else aud_res,
@@ -302,13 +330,30 @@ def _sse_event(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-async def stream_trial_agents(claim: str, use_cache: bool = True) -> AsyncGenerator[str, None]:
+async def stream_trial_agents(
+    claim: str,
+    use_cache: bool = True,
+    source_url: Optional[str] = None,
+    source_title: Optional[str] = None,
+    source_author: Optional[str] = None,
+) -> AsyncGenerator[str, None]:
     docket = _docket_for_claim(claim)
 
     if use_cache:
         cached = _get_cached_trial(claim)
         if cached is not None:
-            yield _sse_event("meta", {"docket_number": cached.docket_number, "claim": cached.claim, "demo_mode_used": cached.demo_mode_used, "cache_hit": True})
+            yield _sse_event(
+                "meta",
+                {
+                    "docket_number": cached.docket_number,
+                    "claim": cached.claim,
+                    "demo_mode_used": cached.demo_mode_used,
+                    "cache_hit": True,
+                    "source_url": source_url or cached.source_url,
+                    "source_title": source_title or cached.source_title,
+                    "source_author": source_author or cached.source_author,
+                },
+            )
             yield _sse_event("decomposition", cached.decomposition.model_dump())
             yield _sse_event("advocate", cached.advocate.model_dump())
             yield _sse_event("auditor", cached.auditor.model_dump())
@@ -320,7 +365,18 @@ async def stream_trial_agents(claim: str, use_cache: bool = True) -> AsyncGenera
     client = _get_client()
     demo_fallback = get_demo_trial(claim)
     if is_demo_mode_forced() or client is None:
-        yield _sse_event("meta", {"docket_number": docket, "claim": claim, "demo_mode_used": True, "cache_hit": False})
+        yield _sse_event(
+            "meta",
+            {
+                "docket_number": docket,
+                "claim": claim,
+                "demo_mode_used": True,
+                "cache_hit": False,
+                "source_url": source_url,
+                "source_title": source_title,
+                "source_author": source_author,
+            },
+        )
         yield _sse_event("decomposition", demo_fallback.decomposition.model_dump())
         yield _sse_event("advocate", demo_fallback.advocate.model_dump())
         yield _sse_event("auditor", demo_fallback.auditor.model_dump())
@@ -329,7 +385,18 @@ async def stream_trial_agents(claim: str, use_cache: bool = True) -> AsyncGenera
         yield _sse_event("done", {"cache_hit": False})
         return
 
-    yield _sse_event("meta", {"docket_number": docket, "claim": claim, "demo_mode_used": False, "cache_hit": False})
+    yield _sse_event(
+        "meta",
+        {
+            "docket_number": docket,
+            "claim": claim,
+            "demo_mode_used": False,
+            "cache_hit": False,
+            "source_url": source_url,
+            "source_title": source_title,
+            "source_author": source_author,
+        },
+    )
 
     async def _tagged(name: str, coro):
         try:
@@ -372,6 +439,9 @@ async def stream_trial_agents(claim: str, use_cache: bool = True) -> AsyncGenera
         claim=claim,
         demo_mode_used=False,
         cache_hit=False,
+        source_url=source_url,
+        source_title=source_title,
+        source_author=source_author,
         decomposition=collected["decomposition"],  # type: ignore[arg-type]
         advocate=collected["advocate"],  # type: ignore[arg-type]
         auditor=collected["auditor"],  # type: ignore[arg-type]

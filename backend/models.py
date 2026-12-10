@@ -45,7 +45,7 @@ class MutationHop(BaseModel):
 
 
 class TrialOpenRequest(BaseModel):
-    claim: str = Field(..., min_length=5, max_length=1000)
+    claim: str = Field(..., min_length=5, max_length=4000)
     use_cache: bool = Field(default=True, description="Use instant cache for preset/repeated claims")
 
 
@@ -54,6 +54,9 @@ class TrialOpenResponse(BaseModel):
     claim: str
     demo_mode_used: bool
     cache_hit: bool = False
+    source_url: Optional[str] = None
+    source_title: Optional[str] = None
+    source_author: Optional[str] = None
     decomposition: ClaimDecomposition
     advocate: AdvocateOutput
     auditor: AuditorOutput

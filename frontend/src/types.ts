@@ -49,6 +49,9 @@ export interface TrialOpenResponse {
   claim: string;
   demo_mode_used: boolean;
   cache_hit?: boolean;
+  source_url?: string;
+  source_title?: string;
+  source_author?: string;
   decomposition: ClaimDecomposition;
   advocate: AdvocateOutput;
   auditor: AuditorOutput;
@@ -61,6 +64,9 @@ export interface PartialTrialState {
   claim: string;
   demo_mode_used: boolean;
   cache_hit?: boolean;
+  source_url?: string;
+  source_title?: string;
+  source_author?: string;
   decomposition?: ClaimDecomposition;
   advocate?: AdvocateOutput;
   auditor?: AuditorOutput;

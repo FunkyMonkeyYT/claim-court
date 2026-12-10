@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
@@ -21,6 +21,7 @@ from models import (
     VerdictRequest,
     VerdictResponse,
 )
+from url_extractor import UrlExtractionError, resolve_claim_input
 
 _ENV_PATH = Path(__file__).resolve().parent / ".env"
 if _ENV_PATH.exists():
@@ -69,13 +70,35 @@ async def get_presets():
 
 @app.post("/api/trial/open", response_model=TrialOpenResponse)
 async def open_trial(payload: TrialOpenRequest):
-    return await open_trial_agents(payload.claim.strip(), use_cache=payload.use_cache)
+    try:
+        resolved = await resolve_claim_input(payload.claim)
+    except UrlExtractionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return await open_trial_agents(
+        resolved.claim_text,
+        use_cache=payload.use_cache,
+        source_url=resolved.source_url,
+        source_title=resolved.source_title,
+        source_author=resolved.source_author,
+    )
 
 
 @app.post("/api/trial/open/stream")
 async def open_trial_stream(payload: TrialOpenRequest):
+    try:
+        resolved = await resolve_claim_input(payload.claim)
+    except UrlExtractionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     return StreamingResponse(
-        stream_trial_agents(payload.claim.strip(), use_cache=payload.use_cache),
+        stream_trial_agents(
+            resolved.claim_text,
+            use_cache=payload.use_cache,
+            source_url=resolved.source_url,
+            source_title=resolved.source_title,
+            source_author=resolved.source_author,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

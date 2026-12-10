@@ -21,10 +21,22 @@ interface CrossExamineApiResponse {
   response: string;
 }
 
+async function extractErrorMessage(res: Response): Promise<string> {
+  const text = await res.text();
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.detail === "string") {
+      return parsed.detail;
+    }
+  } catch {
+    // ignore non-JSON body
+  }
+  return text || `HTTP ${res.status}`;
+}
+
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new Error(await extractErrorMessage(res));
   }
   return res.json() as Promise<T>;
 }
@@ -50,7 +62,15 @@ export async function openTrial(claim: string, useCache = true): Promise<TrialOp
 }
 
 export interface StreamTrialHandlers {
-  onMeta: (meta: { docket_number: string; claim: string; demo_mode_used: boolean; cache_hit?: boolean }) => void;
+  onMeta: (meta: {
+    docket_number: string;
+    claim: string;
+    demo_mode_used: boolean;
+    cache_hit?: boolean;
+    source_url?: string;
+    source_title?: string;
+    source_author?: string;
+  }) => void;
   onDecomposition: (data: ClaimDecomposition) => void;
   onAdvocate: (data: AdvocateOutput) => void;
   onAuditor: (data: AuditorOutput) => void;
@@ -70,6 +90,10 @@ export async function openTrialStream(
     body: JSON.stringify({ claim, use_cache: useCache }),
   });
 
+  if (res.status === 422) {
+    throw new Error(await extractErrorMessage(res));
+  }
+
   if (!res.ok || !res.body) {
     const fallback = await openTrial(claim, useCache);
     handlers.onMeta({
@@ -77,6 +101,9 @@ export async function openTrialStream(
       claim: fallback.claim,
       demo_mode_used: fallback.demo_mode_used,
       cache_hit: fallback.cache_hit,
+      source_url: fallback.source_url,
+      source_title: fallback.source_title,
+      source_author: fallback.source_author,
     });
     handlers.onDecomposition(fallback.decomposition);
     handlers.onAdvocate(fallback.advocate);

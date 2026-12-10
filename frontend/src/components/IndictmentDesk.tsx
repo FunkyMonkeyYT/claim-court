@@ -33,7 +33,7 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
           STAGE I • LEAD INDICTMENT &amp; DOCKET FILING
         </span>
         <span className="font-docket text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-          SUBMIT ANY VIRAL CLAIM, STATISTIC, OR POLICY SLOGAN FOR ADVERSARIAL AUDIT
+          SUPPORTS PLAIN-TEXT CLAIMS, X/TWITTER POST LINKS, &amp; NEWS ARTICLE URLS
         </span>
       </div>
 
@@ -44,8 +44,8 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
             type="text"
             value={claimInput}
             onChange={(e) => onClaimInputChange(e.target.value)}
-            placeholder='Paste or type a viral claim (e.g., "A ₹500 congestion tax will cut urban traffic emissions by 40%...")'
-            aria-label="Viral claim or statistic to audit"
+            placeholder='Paste a viral claim, an X/Twitter post URL, or a news article URL...'
+            aria-label="Viral claim, X link, or article URL to audit"
             className="flex-1 bg-[var(--paper)] border border-[var(--rule-dark)] px-3.5 py-2.5 font-editorial text-lg text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:italic focus:outline-none focus:border-2"
             disabled={isLoading}
           />

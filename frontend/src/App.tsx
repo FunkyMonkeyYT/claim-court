@@ -121,6 +121,9 @@ export function App() {
             claim: meta.claim,
             demo_mode_used: meta.demo_mode_used,
             cache_hit: meta.cache_hit,
+            source_url: meta.source_url,
+            source_title: meta.source_title,
+            source_author: meta.source_author,
           });
         },
         onDecomposition: (decomposition) => {

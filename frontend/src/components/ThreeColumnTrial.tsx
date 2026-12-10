@@ -39,8 +39,29 @@ export const ThreeColumnTrial: React.FC<ThreeColumnTrialProps> = ({ trial }) => 
           </div>
         </div>
         <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold leading-tight text-[var(--ink)]">
-          “{trial.claim}”
+          “{trial.source_url && trial.source_title ? trial.source_title : trial.claim}”
         </h2>
+        {trial.source_url && (
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 font-docket text-[11px] uppercase tracking-wider">
+              <span className="px-2 py-0.5 border border-[var(--forest)] text-[var(--forest)] font-bold">
+                EXTRACTED SOURCE
+              </span>
+              <a
+                href={trial.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--ink)] underline decoration-[var(--rule)] hover:text-[var(--crimson)] inline-flex items-center gap-1 break-all"
+              >
+                <span>{trial.source_url}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+            </div>
+            <p className="font-editorial text-sm text-[var(--ink-muted)] leading-relaxed border-l-2 border-[var(--rule)] pl-3 whitespace-pre-line max-h-36 overflow-y-auto">
+              {trial.claim}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Claim Decomposition & Key Assumptions Strip */}
