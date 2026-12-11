@@ -213,16 +213,30 @@ async def generate_with_fallback(
         messages.append({"role": "system", "content": sys_msg})
     messages.append({"role": "user", "content": prompt})
 
+    fallback_max_tokens = max(max_output_tokens * 3, 2000)
     kwargs: dict = {
         "model": fb_model,
         "messages": messages,
-        "max_tokens": max_output_tokens,
+        "max_tokens": fallback_max_tokens,
     }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
-    completion = await fb_client.chat.completions.create(**kwargs)
-    content = (completion.choices[0].message.content or "").strip()
+    content = ""
+    try:
+        completion = await fb_client.chat.completions.create(**kwargs)
+        content = (completion.choices[0].message.content or "").strip()
+    except Exception:
+        if "response_format" not in kwargs:
+            raise
+
+    # Some OpenRouter free/reasoning models reject response_format or return empty content with it;
+    # retry once without response_format relying on the JSON schema instruction.
+    if not content and "response_format" in kwargs:
+        kwargs.pop("response_format", None)
+        completion = await fb_client.chat.completions.create(**kwargs)
+        content = (completion.choices[0].message.content or "").strip()
+
     if json_mode:
         content = _extract_json_block(content)
     return content, [], "deepseek"
