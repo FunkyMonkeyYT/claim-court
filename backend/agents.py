@@ -1,11 +1,15 @@
 import asyncio
 import json
 import os
+import re
+import time
 from pathlib import Path
-from typing import AsyncGenerator, Dict, List, Optional, Tuple
+from typing import AsyncGenerator, Dict, List, Optional, Tuple, Type
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
+from openai import AsyncOpenAI
 from pydantic import BaseModel
 
 from models import (
@@ -44,6 +48,10 @@ AUDITOR_MODEL = GEMINI_MODEL
 ECONOMIST_MODEL = GEMINI_MODEL
 JUDGE_MODEL = GEMINI_MODEL
 
+# In-memory 60s cooldown when Gemini returns 429 / 503 / RESOURCE_EXHAUSTED
+_GEMINI_COOLDOWN_UNTIL: float = 0.0
+_COOLDOWN_SECONDS = 60.0
+
 # In-memory normalized query cache for repeated or preset claims
 _TRIAL_CACHE: Dict[str, TrialOpenResponse] = {}
 
@@ -67,28 +75,39 @@ def _get_client() -> genai.Client | None:
     return genai.Client(api_key=api_key)
 
 
-async def _generate_with_retry(
-    client: genai.Client,
-    model: str,
-    contents: str,
-    config: types.GenerateContentConfig,
-):
-    last_exc: Exception | None = None
-    for attempt in range(2):
-        try:
-            return await client.aio.models.generate_content(
-                model=model,
-                contents=contents,
-                config=config,
-            )
-        except Exception as exc:
-            last_exc = exc
-            err_str = str(exc).lower()
-            if attempt == 0 and ("503" in err_str or "unavailable" in err_str):
-                await asyncio.sleep(0.6)
-                continue
-            raise
-    raise last_exc  # type: ignore[misc]
+def _get_fallback_client() -> Tuple[AsyncOpenAI, str] | None:
+    if _ENV_PATH.exists():
+        load_dotenv(dotenv_path=_ENV_PATH, override=False)
+    api_key = os.getenv("FALLBACK_API_KEY", "").strip()
+    if not api_key or api_key in ("your_fallback_key_here", "your_key_here"):
+        return None
+    base_url = os.getenv("FALLBACK_BASE_URL", "https://openrouter.ai/api/v1").strip()
+    model = os.getenv("FALLBACK_MODEL", "deepseek/deepseek-chat").strip()
+    return AsyncOpenAI(base_url=base_url, api_key=api_key), model
+
+
+def _is_gemini_rate_limit(exc: Exception) -> bool:
+    if isinstance(exc, genai_errors.APIError):
+        code = getattr(exc, "code", None)
+        if code in (429, 503):
+            return True
+    msg = str(exc).upper()
+    return "429" in msg or "503" in msg or "RESOURCE_EXHAUSTED" in msg
+
+
+def _is_gemini_in_cooldown() -> bool:
+    return time.monotonic() < _GEMINI_COOLDOWN_UNTIL
+
+
+def _trigger_gemini_cooldown() -> None:
+    global _GEMINI_COOLDOWN_UNTIL
+    _GEMINI_COOLDOWN_UNTIL = time.monotonic() + _COOLDOWN_SECONDS
+
+
+def _extract_json_block(raw_text: str) -> str:
+    cleaned = raw_text.strip()
+    match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+    return match.group(0) if match else cleaned
 
 
 def _extract_grounding_sources(response: object) -> List[SourceCitation]:
@@ -114,7 +133,102 @@ def _extract_grounding_sources(response: object) -> List[SourceCitation]:
     return sources
 
 
-async def _run_decomposition(client: genai.Client, claim: str) -> ClaimDecomposition:
+async def generate_with_fallback(
+    prompt: str,
+    system_instruction: str = "",
+    json_mode: bool = False,
+    response_schema: Optional[Type[BaseModel]] = None,
+    max_output_tokens: int = MAX_OUTPUT_TOKENS,
+    use_search: bool = False,
+) -> Tuple[str, List[SourceCitation], str]:
+    """
+    Try Gemini first (gemini-3.5-flash-lite with thinking_level=LOW).
+    On 429/503/RESOURCE_EXHAUSTED, set a 60s cooldown and fail over to DeepSeek via AsyncOpenAI.
+    Returns (text, grounding_sources, engine_used).
+    """
+    gemini_client = _get_client()
+
+    if gemini_client is not None and not _is_gemini_in_cooldown():
+        try:
+            config_kwargs: dict = {
+                "thinking_config": LOW_THINKING_CONFIG,
+                "max_output_tokens": max_output_tokens,
+            }
+            if system_instruction:
+                config_kwargs["system_instruction"] = system_instruction
+            if json_mode and response_schema is not None:
+                config_kwargs["response_mime_type"] = "application/json"
+                config_kwargs["response_schema"] = response_schema
+            elif json_mode:
+                config_kwargs["response_mime_type"] = "application/json"
+            if use_search:
+                config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+
+            try:
+                resp = await gemini_client.aio.models.generate_content(
+                    model=GEMINI_MODEL,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**config_kwargs),
+                )
+            except Exception as search_exc:
+                # If search grounding specifically fails (e.g. search quota) without rate-limiting the model itself,
+                # retry once without tools; if it's 429/503/RESOURCE_EXHAUSTED, let outer handler trigger cooldown.
+                if use_search and not _is_gemini_rate_limit(search_exc):
+                    config_kwargs.pop("tools", None)
+                    resp = await gemini_client.aio.models.generate_content(
+                        model=GEMINI_MODEL,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(**config_kwargs),
+                    )
+                else:
+                    raise
+
+            sources = _extract_grounding_sources(resp) if use_search else []
+            return (resp.text or "").strip(), sources, "gemini"
+
+        except Exception as exc:
+            if _is_gemini_rate_limit(exc):
+                _trigger_gemini_cooldown()
+            else:
+                # Non-rate-limit error: still try fallback if available before raising
+                if _get_fallback_client() is None:
+                    raise
+
+    fallback = _get_fallback_client()
+    if fallback is None:
+        raise RuntimeError("Gemini unavailable or in cooldown and no FALLBACK_API_KEY configured.")
+
+    fb_client, fb_model = fallback
+    sys_msg = system_instruction.strip()
+    if json_mode and response_schema is not None:
+        schema_json = json.dumps(response_schema.model_json_schema())
+        sys_msg = (
+            f"{sys_msg}\n\n"
+            "You MUST respond with a single valid JSON object matching this exact JSON Schema:\n"
+            f"{schema_json}"
+        ).strip()
+
+    messages = []
+    if sys_msg:
+        messages.append({"role": "system", "content": sys_msg})
+    messages.append({"role": "user", "content": prompt})
+
+    kwargs: dict = {
+        "model": fb_model,
+        "messages": messages,
+        "max_tokens": max_output_tokens,
+    }
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+
+    completion = await fb_client.chat.completions.create(**kwargs)
+    content = (completion.choices[0].message.content or "").strip()
+    if json_mode:
+        content = _extract_json_block(content)
+    return content, [], "deepseek"
+
+
+async def _run_decomposition(claim: str) -> Tuple[ClaimDecomposition, str]:
     prompt = (
         "Decompose this viral claim into 3 crisp cells for a broadsheet ledger:\n"
         "- core_assertion: central causal or factual assertion (1 sentence)\n"
@@ -122,41 +236,31 @@ async def _run_decomposition(client: genai.Client, claim: str) -> ClaimDecomposi
         "- hidden_assumption: unstated premise required for the claim to hold\n\n"
         f"CLAIM: {claim}"
     )
-    resp = await _generate_with_retry(
-        client,
-        GEMINI_MODEL,
-        prompt,
-        types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=ClaimDecomposition,
-            thinking_config=LOW_THINKING_CONFIG,
-            max_output_tokens=COMPACT_MAX_TOKENS,
-        ),
+    text, _, engine = await generate_with_fallback(
+        prompt=prompt,
+        json_mode=True,
+        response_schema=ClaimDecomposition,
+        max_output_tokens=COMPACT_MAX_TOKENS,
     )
-    return ClaimDecomposition.model_validate_json(resp.text)
+    return ClaimDecomposition.model_validate_json(text), engine
 
 
-async def _run_advocate(client: genai.Client, claim: str) -> AdvocateOutput:
+async def _run_advocate(claim: str) -> Tuple[AdvocateOutput, str]:
     prompt = (
         "You are Column I ('The Spin-Doctor / Advocate') in ClaimCourt.\n"
         "Steelman the claim persuasively in crisp broadsheet prose and identify its kernel of truth.\n\n"
         f"CLAIM: {claim}"
     )
-    resp = await _generate_with_retry(
-        client,
-        ADVOCATE_MODEL,
-        prompt,
-        types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=AdvocateOutput,
-            thinking_config=LOW_THINKING_CONFIG,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-        ),
+    text, _, engine = await generate_with_fallback(
+        prompt=prompt,
+        json_mode=True,
+        response_schema=AdvocateOutput,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
     )
-    return AdvocateOutput.model_validate_json(resp.text)
+    return AdvocateOutput.model_validate_json(text), engine
 
 
-async def _run_auditor(client: genai.Client, claim: str) -> AuditorOutput:
+async def _run_auditor(claim: str) -> Tuple[AuditorOutput, str]:
     prompt = (
         "You are Column II ('The Data Auditor / Skeptic') in ClaimCourt.\n"
         "Fact-check baselines, denominators, timeframes, and omitted variables.\n"
@@ -164,100 +268,71 @@ async def _run_auditor(client: genai.Client, claim: str) -> AuditorOutput:
         "Identify the primary misleading_mechanism, provide exactly 3 concise audit_findings, and name the key missing_variable.\n\n"
         f"CLAIM: {claim}"
     )
-    try:
-        resp = await _generate_with_retry(
-            client,
-            AUDITOR_MODEL,
-            prompt,
-            types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-                response_mime_type="application/json",
-                response_schema=AuditorOutput,
-                thinking_config=LOW_THINKING_CONFIG,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-            ),
-        )
-        parsed = AuditorOutput.model_validate_json(resp.text)
-    except Exception:
-        resp = await _generate_with_retry(
-            client,
-            AUDITOR_MODEL,
-            prompt,
-            types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=AuditorOutput,
-                thinking_config=LOW_THINKING_CONFIG,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-            ),
-        )
-        parsed = AuditorOutput.model_validate_json(resp.text)
+    text, grounding_sources, engine = await generate_with_fallback(
+        prompt=prompt,
+        json_mode=True,
+        response_schema=AuditorOutput,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+        use_search=True,
+    )
+    parsed = AuditorOutput.model_validate_json(text)
 
-    # Mark model-generated sources as ungrounded unless backed by live grounding_chunks
     for src in parsed.sources:
         src.is_grounded = False
 
-    grounding_sources = _extract_grounding_sources(resp)
     if grounding_sources:
-        # Prefer live grounded URLs first
         existing_urls = {s.url for s in grounding_sources}
         merged = list(grounding_sources)
         for s in parsed.sources:
             if s.url not in existing_urls:
                 merged.append(s)
         parsed.sources = merged[:4]
-    return parsed
+    return parsed, engine
 
 
-async def _run_economist(client: genai.Client, claim: str) -> EconomistOutput:
+async def _run_economist(claim: str) -> Tuple[EconomistOutput, str]:
     prompt = (
         "You are Column III ('The Incentive Tracer / Economist') in ClaimCourt.\n"
         "Analyze 'Cui bono?' — who gains clicks, political capital, or financial upside if this claim spreads, "
         "and what behavioral distortion or Cobra Effect it triggers.\n\n"
         f"CLAIM: {claim}"
     )
-    resp = await _generate_with_retry(
-        client,
-        ECONOMIST_MODEL,
-        prompt,
-        types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=EconomistOutput,
-            thinking_config=LOW_THINKING_CONFIG,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-        ),
+    text, _, engine = await generate_with_fallback(
+        prompt=prompt,
+        json_mode=True,
+        response_schema=EconomistOutput,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
     )
-    return EconomistOutput.model_validate_json(resp.text)
+    return EconomistOutput.model_validate_json(text), engine
 
 
-async def _run_mutation_chronicle(client: genai.Client, claim: str) -> List[MutationHop]:
+async def _run_mutation_chronicle(claim: str) -> Tuple[List[MutationHop], str]:
     prompt = (
         "Reconstruct a 3-hop 'Viral Mutation Chronicle' showing how a neutral primary statistic or event "
         "mutates across 3 hops into the viral claim.\n"
         "Hop 1 = Primary Data/Event, Hop 2 = Context Stripped / Selective Framing, Hop 3 = Sensationalized Viral Claim.\n\n"
         f"CLAIM: {claim}"
     )
-    resp = await _generate_with_retry(
-        client,
-        ECONOMIST_MODEL,
-        prompt,
-        types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=MutationChronicleOutput,
-            thinking_config=LOW_THINKING_CONFIG,
-            max_output_tokens=COMPACT_MAX_TOKENS,
-        ),
+    text, _, engine = await generate_with_fallback(
+        prompt=prompt,
+        json_mode=True,
+        response_schema=MutationChronicleOutput,
+        max_output_tokens=COMPACT_MAX_TOKENS,
     )
-    return MutationChronicleOutput.model_validate_json(resp.text).mutation_chronicle
+    return MutationChronicleOutput.model_validate_json(text).mutation_chronicle, engine
 
 
 def _get_cached_trial(claim: str) -> TrialOpenResponse | None:
     key = claim.strip().lower()
     if key in _TRIAL_CACHE:
-        cached = _TRIAL_CACHE[key].model_copy(update={"cache_hit": True})
-        return cached
+        return _TRIAL_CACHE[key].model_copy(update={"cache_hit": True})
     if key in PRESET_TRIALS:
         return PRESET_TRIALS[key].model_copy(update={"cache_hit": True})
     return None
+
+
+def _has_any_live_provider() -> bool:
+    return _get_client() is not None or _get_fallback_client() is not None
 
 
 async def open_trial_agents(
@@ -278,8 +353,7 @@ async def open_trial_agents(
                 }
             )
 
-    client = _get_client()
-    if is_demo_mode_forced() or client is None:
+    if is_demo_mode_forced() or not _has_any_live_provider():
         demo = get_demo_trial(claim)
         return demo.model_copy(
             update={
@@ -291,14 +365,13 @@ async def open_trial_agents(
 
     demo_fallback = get_demo_trial(claim)
     results = await asyncio.gather(
-        _run_decomposition(client, claim),
-        _run_advocate(client, claim),
-        _run_auditor(client, claim),
-        _run_economist(client, claim),
-        _run_mutation_chronicle(client, claim),
+        _run_decomposition(claim),
+        _run_advocate(claim),
+        _run_auditor(claim),
+        _run_economist(claim),
+        _run_mutation_chronicle(claim),
         return_exceptions=True,
     )
-    dec_res, adv_res, aud_res, eco_res, chr_res = results
     if all(isinstance(r, BaseException) for r in results):
         return demo_fallback.model_copy(
             update={
@@ -308,19 +381,37 @@ async def open_trial_agents(
             }
         )
 
+    engines: List[str] = []
+
+    def _unpack(res, default_val):
+        if isinstance(res, BaseException):
+            return default_val
+        val, eng = res
+        engines.append(eng)
+        return val
+
+    dec_val = _unpack(results[0], demo_fallback.decomposition)
+    adv_val = _unpack(results[1], demo_fallback.advocate)
+    aud_val = _unpack(results[2], demo_fallback.auditor)
+    eco_val = _unpack(results[3], demo_fallback.economist)
+    chr_val = _unpack(results[4], demo_fallback.mutation_chronicle)
+
+    engine_used = "deepseek" if "deepseek" in engines else "gemini"
+
     trial = TrialOpenResponse(
         docket_number=_docket_for_claim(claim),
         claim=claim,
         demo_mode_used=False,
         cache_hit=False,
+        engine_used=engine_used,
         source_url=source_url,
         source_title=source_title,
         source_author=source_author,
-        decomposition=demo_fallback.decomposition if isinstance(dec_res, BaseException) else dec_res,
-        advocate=demo_fallback.advocate if isinstance(adv_res, BaseException) else adv_res,
-        auditor=demo_fallback.auditor if isinstance(aud_res, BaseException) else aud_res,
-        economist=demo_fallback.economist if isinstance(eco_res, BaseException) else eco_res,
-        mutation_chronicle=demo_fallback.mutation_chronicle if isinstance(chr_res, BaseException) else chr_res,
+        decomposition=dec_val,
+        advocate=adv_val,
+        auditor=aud_val,
+        economist=eco_val,
+        mutation_chronicle=chr_val,
     )
     _TRIAL_CACHE[claim.strip().lower()] = trial
     return trial
@@ -349,6 +440,7 @@ async def stream_trial_agents(
                     "claim": cached.claim,
                     "demo_mode_used": cached.demo_mode_used,
                     "cache_hit": True,
+                    "engine_used": cached.engine_used,
                     "source_url": source_url or cached.source_url,
                     "source_title": source_title or cached.source_title,
                     "source_author": source_author or cached.source_author,
@@ -359,12 +451,11 @@ async def stream_trial_agents(
             yield _sse_event("auditor", cached.auditor.model_dump())
             yield _sse_event("economist", cached.economist.model_dump())
             yield _sse_event("chronicle", {"mutation_chronicle": [h.model_dump() for h in cached.mutation_chronicle]})
-            yield _sse_event("done", {"cache_hit": True})
+            yield _sse_event("done", {"cache_hit": True, "engine_used": cached.engine_used})
             return
 
-    client = _get_client()
     demo_fallback = get_demo_trial(claim)
-    if is_demo_mode_forced() or client is None:
+    if is_demo_mode_forced() or not _has_any_live_provider():
         yield _sse_event(
             "meta",
             {
@@ -372,6 +463,7 @@ async def stream_trial_agents(
                 "claim": claim,
                 "demo_mode_used": True,
                 "cache_hit": False,
+                "engine_used": "gemini",
                 "source_url": source_url,
                 "source_title": source_title,
                 "source_author": source_author,
@@ -382,9 +474,10 @@ async def stream_trial_agents(
         yield _sse_event("auditor", demo_fallback.auditor.model_dump())
         yield _sse_event("economist", demo_fallback.economist.model_dump())
         yield _sse_event("chronicle", {"mutation_chronicle": [h.model_dump() for h in demo_fallback.mutation_chronicle]})
-        yield _sse_event("done", {"cache_hit": False})
+        yield _sse_event("done", {"cache_hit": False, "engine_used": "gemini"})
         return
 
+    initial_engine = "deepseek" if (_is_gemini_in_cooldown() or _get_client() is None) else "gemini"
     yield _sse_event(
         "meta",
         {
@@ -392,6 +485,7 @@ async def stream_trial_agents(
             "claim": claim,
             "demo_mode_used": False,
             "cache_hit": False,
+            "engine_used": initial_engine,
             "source_url": source_url,
             "source_title": source_title,
             "source_author": source_author,
@@ -400,22 +494,23 @@ async def stream_trial_agents(
 
     async def _tagged(name: str, coro):
         try:
-            res = await coro
-            return name, res, None
+            res, eng = await coro
+            return name, res, eng, None
         except Exception as exc:
-            return name, None, exc
+            return name, None, initial_engine, exc
 
     tasks = [
-        asyncio.create_task(_tagged("decomposition", _run_decomposition(client, claim))),
-        asyncio.create_task(_tagged("advocate", _run_advocate(client, claim))),
-        asyncio.create_task(_tagged("auditor", _run_auditor(client, claim))),
-        asyncio.create_task(_tagged("economist", _run_economist(client, claim))),
-        asyncio.create_task(_tagged("chronicle", _run_mutation_chronicle(client, claim))),
+        asyncio.create_task(_tagged("decomposition", _run_decomposition(claim))),
+        asyncio.create_task(_tagged("advocate", _run_advocate(claim))),
+        asyncio.create_task(_tagged("auditor", _run_auditor(claim))),
+        asyncio.create_task(_tagged("economist", _run_economist(claim))),
+        asyncio.create_task(_tagged("chronicle", _run_mutation_chronicle(claim))),
     ]
 
     collected: Dict[str, object] = {}
+    engines_seen: List[str] = []
     for fut in asyncio.as_completed(tasks):
-        name, res, err = await fut
+        name, res, eng, err = await fut
         if err is not None or res is None:
             if name == "decomposition":
                 res = demo_fallback.decomposition
@@ -427,6 +522,8 @@ async def stream_trial_agents(
                 res = demo_fallback.economist
             elif name == "chronicle":
                 res = demo_fallback.mutation_chronicle
+        else:
+            engines_seen.append(eng)
 
         collected[name] = res
         if name == "chronicle":
@@ -434,11 +531,14 @@ async def stream_trial_agents(
         else:
             yield _sse_event(name, res.model_dump())  # type: ignore[union-attr]
 
+    final_engine = "deepseek" if "deepseek" in engines_seen else initial_engine
+
     _TRIAL_CACHE[claim.strip().lower()] = TrialOpenResponse(
         docket_number=docket,
         claim=claim,
         demo_mode_used=False,
         cache_hit=False,
+        engine_used=final_engine,
         source_url=source_url,
         source_title=source_title,
         source_author=source_author,
@@ -448,7 +548,7 @@ async def stream_trial_agents(
         economist=collected["economist"],  # type: ignore[arg-type]
         mutation_chronicle=collected["chronicle"],  # type: ignore[arg-type]
     )
-    yield _sse_event("done", {"cache_hit": False})
+    yield _sse_event("done", {"cache_hit": False, "engine_used": final_engine})
 
 
 async def cross_examine_agent(
@@ -460,14 +560,13 @@ async def cross_examine_agent(
     economist: EconomistOutput,
 ) -> Tuple[str, str]:
     role_titles = {
-        "advocate": ("Column I • The Spin-Doctor", ADVOCATE_MODEL),
-        "auditor": ("Column II • The Data Auditor", AUDITOR_MODEL),
-        "economist": ("Column III • The Incentive Tracer", ECONOMIST_MODEL),
+        "advocate": "Column I • The Spin-Doctor",
+        "auditor": "Column II • The Data Auditor",
+        "economist": "Column III • The Incentive Tracer",
     }
-    agent_title, model_name = role_titles[target_agent]
+    agent_title = role_titles[target_agent]
 
-    client = _get_client()
-    if is_demo_mode_forced() or client is None:
+    if is_demo_mode_forced() or not _has_any_live_provider():
         return agent_title, get_demo_cross_exam(target_agent, question, claim)
 
     try:
@@ -486,16 +585,12 @@ async def cross_examine_agent(
             f"Gallery Question: {question}\n\n"
             "Answer in 2-3 crisp broadsheet sentences staying strictly in character."
         )
-        resp = await _generate_with_retry(
-            client,
-            model_name,
-            prompt,
-            types.GenerateContentConfig(
-                thinking_config=LOW_THINKING_CONFIG,
-                max_output_tokens=COMPACT_MAX_TOKENS,
-            ),
+        text, _, _ = await generate_with_fallback(
+            prompt=prompt,
+            json_mode=False,
+            max_output_tokens=COMPACT_MAX_TOKENS,
         )
-        return agent_title, (resp.text or "").strip() or get_demo_cross_exam(target_agent, question, claim)
+        return agent_title, text or get_demo_cross_exam(target_agent, question, claim)
     except Exception:
         return agent_title, get_demo_cross_exam(target_agent, question, claim)
 
@@ -507,11 +602,10 @@ async def render_judicial_verdict(
     auditor: AuditorOutput,
     economist: EconomistOutput,
     cross_examinations: List[CrossExamEntry],
-) -> Tuple[VerdictOutput, bool]:
+) -> Tuple[VerdictOutput, bool, str]:
     docket = _docket_for_claim(claim)
-    client = _get_client()
-    if is_demo_mode_forced() or client is None:
-        return get_demo_verdict(claim, user_vote, auditor.misleading_mechanism, docket), True
+    if is_demo_mode_forced() or not _has_any_live_provider():
+        return get_demo_verdict(claim, user_vote, auditor.misleading_mechanism, docket), True, "gemini"
 
     try:
         record = {
@@ -538,17 +632,12 @@ async def render_judicial_verdict(
             "(c) what exact evidence would settle it.\n\n"
             f"RECORD:\n{json.dumps(record, indent=2)}"
         )
-        resp = await _generate_with_retry(
-            client,
-            JUDGE_MODEL,
-            prompt,
-            types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=VerdictOutput,
-                thinking_config=LOW_THINKING_CONFIG,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-            ),
+        text, _, engine = await generate_with_fallback(
+            prompt=prompt,
+            json_mode=True,
+            response_schema=VerdictOutput,
+            max_output_tokens=MAX_OUTPUT_TOKENS,
         )
-        return VerdictOutput.model_validate_json(resp.text), False
+        return VerdictOutput.model_validate_json(text), False, engine
     except Exception:
-        return get_demo_verdict(claim, user_vote, auditor.misleading_mechanism, docket), True
+        return get_demo_verdict(claim, user_vote, auditor.misleading_mechanism, docket), True, "gemini"

@@ -67,6 +67,7 @@ export interface StreamTrialHandlers {
     claim: string;
     demo_mode_used: boolean;
     cache_hit?: boolean;
+    engine_used?: string;
     source_url?: string;
     source_title?: string;
     source_author?: string;
@@ -76,7 +77,7 @@ export interface StreamTrialHandlers {
   onAuditor: (data: AuditorOutput) => void;
   onEconomist: (data: EconomistOutput) => void;
   onChronicle: (data: MutationHop[]) => void;
-  onDone: () => void;
+  onDone: (info?: { cache_hit?: boolean; engine_used?: string }) => void;
 }
 
 export async function openTrialStream(
@@ -101,6 +102,7 @@ export async function openTrialStream(
       claim: fallback.claim,
       demo_mode_used: fallback.demo_mode_used,
       cache_hit: fallback.cache_hit,
+      engine_used: fallback.engine_used,
       source_url: fallback.source_url,
       source_title: fallback.source_title,
       source_author: fallback.source_author,
@@ -110,7 +112,7 @@ export async function openTrialStream(
     handlers.onAuditor(fallback.auditor);
     handlers.onEconomist(fallback.economist);
     handlers.onChronicle(fallback.mutation_chronicle);
-    handlers.onDone();
+    handlers.onDone({ cache_hit: fallback.cache_hit, engine_used: fallback.engine_used });
     return;
   }
 
@@ -144,7 +146,7 @@ export async function openTrialStream(
       else if (eventName === "auditor") handlers.onAuditor(parsed);
       else if (eventName === "economist") handlers.onEconomist(parsed);
       else if (eventName === "chronicle") handlers.onChronicle(parsed.mutation_chronicle || []);
-      else if (eventName === "done") handlers.onDone();
+      else if (eventName === "done") handlers.onDone(parsed);
     }
   }
 }

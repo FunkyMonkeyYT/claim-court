@@ -49,6 +49,7 @@ export interface TrialOpenResponse {
   claim: string;
   demo_mode_used: boolean;
   cache_hit?: boolean;
+  engine_used?: string;
   source_url?: string;
   source_title?: string;
   source_author?: string;
@@ -64,6 +65,7 @@ export interface PartialTrialState {
   claim: string;
   demo_mode_used: boolean;
   cache_hit?: boolean;
+  engine_used?: string;
   source_url?: string;
   source_title?: string;
   source_author?: string;
@@ -87,6 +89,7 @@ export interface CrossExamEntry {
 export interface VerdictResponse {
   docket_number: string;
   demo_mode_used: boolean;
+  engine_used?: string;
   context_integrity_score: number;
   verdict_classification: string;
   ruling_summary: string;

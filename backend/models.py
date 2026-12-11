@@ -54,6 +54,7 @@ class TrialOpenResponse(BaseModel):
     claim: str
     demo_mode_used: bool
     cache_hit: bool = False
+    engine_used: str = "gemini"
     source_url: Optional[str] = None
     source_title: Optional[str] = None
     source_author: Optional[str] = None
@@ -106,3 +107,4 @@ class VerdictOutput(BaseModel):
 class VerdictResponse(VerdictOutput):
     demo_mode_used: bool
     docket_number: str
+    engine_used: str = "gemini"

@@ -30,6 +30,11 @@ export const ThreeColumnTrial: React.FC<ThreeColumnTrialProps> = ({ trial }) => 
             STAGE II • THREE-COLUMN ADVERSARIAL TRIAL
           </span>
           <div className="flex items-center gap-2">
+            {trial.engine_used && !trial.demo_mode_used && !trial.cache_hit && (
+              <span className="font-docket text-[10px] uppercase tracking-wider px-2 py-0.5 border border-[var(--rule)] text-[var(--ink-muted)]">
+                ENGINE: {trial.engine_used.toUpperCase()}
+              </span>
+            )}
             <span className="font-docket text-[10px] uppercase tracking-wider px-2 py-0.5 border border-[var(--rule-dark)] bg-[var(--paper-inset)] text-[var(--ink)]">
               {trial.cache_hit ? "CACHED BRIEF" : "LIVE WIRE"}
             </span>

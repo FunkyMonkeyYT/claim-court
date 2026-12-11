@@ -121,6 +121,7 @@ export function App() {
             claim: meta.claim,
             demo_mode_used: meta.demo_mode_used,
             cache_hit: meta.cache_hit,
+            engine_used: meta.engine_used,
             source_url: meta.source_url,
             source_title: meta.source_title,
             source_author: meta.source_author,
@@ -141,7 +142,10 @@ export function App() {
         onChronicle: (mutation_chronicle) => {
           setTrial((prev) => (prev ? { ...prev, mutation_chronicle } : prev));
         },
-        onDone: () => {
+        onDone: (info) => {
+          if (info?.engine_used) {
+            setTrial((prev) => (prev ? { ...prev, engine_used: info.engine_used } : prev));
+          }
           setIsOpeningTrial(false);
         },
       });

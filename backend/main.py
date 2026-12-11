@@ -127,7 +127,7 @@ async def cross_examine(payload: CrossExamineRequest):
 
 @app.post("/api/trial/verdict", response_model=VerdictResponse)
 async def deliver_verdict(payload: VerdictRequest):
-    verdict, demo_used = await render_judicial_verdict(
+    verdict, demo_used, engine_used = await render_judicial_verdict(
         claim=payload.claim,
         user_vote=payload.user_vote,
         advocate=payload.advocate,
@@ -139,4 +139,5 @@ async def deliver_verdict(payload: VerdictRequest):
         **verdict.model_dump(),
         demo_mode_used=demo_used,
         docket_number=_docket_for_claim(payload.claim),
+        engine_used=engine_used,
     )
