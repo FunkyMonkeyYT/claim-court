@@ -44,6 +44,14 @@ class MutationHop(BaseModel):
     distortion_added: str
 
 
+class OpeningBench(BaseModel):
+    decomposition: ClaimDecomposition
+    advocate: AdvocateOutput
+    auditor: AuditorOutput
+    economist: EconomistOutput
+    mutation_chronicle: List[MutationHop] = Field(..., min_length=3, max_length=3)
+
+
 class TrialOpenRequest(BaseModel):
     claim: str = Field(..., min_length=5, max_length=4000)
     use_cache: bool = Field(default=True, description="Use instant cache for preset/repeated claims")
