@@ -6,6 +6,8 @@ import {
   requestVerdict,
   submitCrossExamine,
 } from "./api";
+import { ArchitectureModal } from "./components/ArchitectureModal";
+import { FeaturedDocketSummary, FrontPageDocket } from "./components/FrontPageDocket";
 import { IndictmentDesk } from "./components/IndictmentDesk";
 import { JudicialOpinion } from "./components/JudicialOpinion";
 import { Masthead } from "./components/Masthead";
@@ -20,6 +22,7 @@ import {
   PresetClaim,
   VerdictResponse,
 } from "./types";
+import { JurorLedgerState, loadJurorLedger, recordJurorDecision } from "./utils/jurorLedger";
 
 const FALLBACK_PRESETS: PresetClaim[] = [
   {
@@ -52,6 +55,9 @@ export function App() {
   const [presets, setPresets] = useState<PresetClaim[]>(FALLBACK_PRESETS);
   const [claimInput, setClaimInput] = useState<string>("");
   const [demoMode, setDemoMode] = useState<boolean | undefined>(undefined);
+  const [showArchitecture, setShowArchitecture] = useState(false);
+  const [jurorLedger, setJurorLedger] = useState<JurorLedgerState>(() => loadJurorLedger());
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem("claimcourt_dark_mode") === "true";
@@ -156,6 +162,19 @@ export function App() {
     }
   };
 
+  const handleSelectFeaturedDocket = (docket: FeaturedDocketSummary) => {
+    setClaimInput(docket.claim);
+    if (docket.instantTrial) {
+      setErrorMsg(null);
+      setUserVote(null);
+      setCrossExams([]);
+      setVerdict(null);
+      setTrial(docket.instantTrial);
+      return;
+    }
+    handleOpenTrial(docket.claim);
+  };
+
   const trialColumnsReady = Boolean(trial?.advocate && trial?.auditor && trial?.economist);
 
   const handleCrossExamine = async (target: AgentKey, question: string) => {
@@ -193,6 +212,7 @@ export function App() {
         cross_examinations: crossExams,
       });
       setVerdict(res);
+      setJurorLedger(recordJurorDecision(res.docket_number, userVote, res.context_integrity_score));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to render judicial opinion.");
     } finally {
@@ -208,6 +228,8 @@ export function App() {
           demoMode={demoMode}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+          jurorLedger={jurorLedger}
+          onOpenArchitecture={() => setShowArchitecture(true)}
         />
 
         <IndictmentDesk
@@ -249,32 +271,10 @@ export function App() {
         )}
 
         {!isOpeningTrial && !trial && (
-          <div className="py-12 border-b border-[var(--rule)] grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[var(--rule)]">
-            <div className="md:pr-6">
-              <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--ink-muted)] font-bold mb-1">
-                DESK NOTICE I • THE ADVOCATE
-              </div>
-              <p className="font-editorial text-base text-[var(--ink-muted)] leading-relaxed">
-                Steelmans every viral claim to isolate its strongest empirical kernel before critique begins.
-              </p>
-            </div>
-            <div className="pt-4 md:pt-0 md:px-6">
-              <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--crimson)] font-bold mb-1">
-                DESK NOTICE II • THE DATA AUDITOR
-              </div>
-              <p className="font-editorial text-base text-[var(--ink-muted)] leading-relaxed">
-                Audits baselines, denominators, timeframes, and omitted variables with grounded citations.
-              </p>
-            </div>
-            <div className="pt-4 md:pt-0 md:pl-6">
-              <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--forest)] font-bold mb-1">
-                DESK NOTICE III • THE ECONOMIST
-              </div>
-              <p className="font-editorial text-base text-[var(--ink-muted)] leading-relaxed">
-                Traces <span className="italic">Cui bono?</span> incentives, media rents, and second-order Cobra Effects.
-              </p>
-            </div>
-          </div>
+          <FrontPageDocket
+            onSelectDocket={handleSelectFeaturedDocket}
+            isLoading={isOpeningTrial}
+          />
         )}
 
         {trial && (
@@ -295,7 +295,14 @@ export function App() {
                 hasVerdict={Boolean(verdict)}
               />
             )}
-            {verdict && <JudicialOpinion claim={trial.claim} verdict={verdict} />}
+            {verdict && (
+              <JudicialOpinion
+                claim={trial.claim}
+                verdict={verdict}
+                userVote={userVote}
+                jurorLedger={jurorLedger}
+              />
+            )}
           </>
         )}
 
@@ -304,6 +311,8 @@ export function App() {
           <span>PRINT BROADSHEET EDITION • NO TRACKERS • PUBLIC RECORD</span>
         </footer>
       </div>
+
+      <ArchitectureModal open={showArchitecture} onClose={() => setShowArchitecture(false)} />
     </div>
   );
 }

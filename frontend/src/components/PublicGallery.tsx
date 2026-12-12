@@ -13,10 +13,10 @@ interface PublicGalleryProps {
   hasVerdict: boolean;
 }
 
-const VOTES: { value: JuryVote; desc: string }[] = [
-  { value: "Plausible", desc: "Core claim holds up on balance" },
-  { value: "Needs Context", desc: "True kernel, missing key bounds" },
-  { value: "Manipulative", desc: "Distorted framing or false causality" },
+const VOTES: { value: JuryVote; label: string; desc: string }[] = [
+  { value: "Plausible", label: "Credible", desc: "Core claim holds up on balance" },
+  { value: "Needs Context", label: "Needs Context", desc: "True kernel, missing key bounds" },
+  { value: "Manipulative", label: "Misleading", desc: "Distorted framing or false causality" },
 ];
 
 const TARGET_AGENTS: { value: AgentKey; label: string }[] = [
@@ -80,7 +80,7 @@ export const PublicGallery: React.FC<PublicGalleryProps> = ({
                   >
                     <div className="font-docket text-xs uppercase tracking-wider font-bold">
                       {active ? "■ " : "□ "}
-                      {v.value}
+                      {v.label}
                     </div>
                     <div
                       className={`font-editorial italic text-xs mt-0.5 ${

@@ -1,11 +1,14 @@
 import React from "react";
-import { Moon, Sun } from "lucide-react";
+import { Info, Moon, Sun } from "lucide-react";
+import { JurorLedgerState } from "../utils/jurorLedger";
 
 interface MastheadProps {
   docketNumber?: string;
   demoMode?: boolean;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  jurorLedger: JurorLedgerState;
+  onOpenArchitecture: () => void;
 }
 
 export const Masthead: React.FC<MastheadProps> = ({
@@ -13,7 +16,14 @@ export const Masthead: React.FC<MastheadProps> = ({
   demoMode,
   darkMode,
   onToggleDarkMode,
+  jurorLedger,
+  onOpenArchitecture,
 }) => {
+  const calibrationPct =
+    jurorLedger.totalReviewed > 0
+      ? Math.round((jurorLedger.agreements / jurorLedger.totalReviewed) * 100)
+      : null;
+
   return (
     <header className="pt-5 pb-2">
       {/* Top Masthead Row with Flanking Ear Boxes */}
@@ -46,21 +56,32 @@ export const Masthead: React.FC<MastheadProps> = ({
 
       {/* Double Ink Rule & Dateline Strip */}
       <div className="ink-double-rule py-1.5 px-1 flex flex-wrap items-center justify-between gap-2 font-docket text-[11px] uppercase tracking-wider text-[var(--ink)]">
-        <span>VOL. I — NO. 16</span>
-        <span className="hidden sm:inline text-[var(--rule)]">|</span>
-        <span>WEDNESDAY, DECEMBER 9, 2026</span>
-        <span className="hidden sm:inline text-[var(--rule)]">|</span>
-        <span>ADVERSARIAL ECONOMIC &amp; FACT TRIBUNAL</span>
-        <span className="hidden sm:inline text-[var(--rule)]">|</span>
-        <div className="flex items-center gap-3">
-          <span>
-            EDITION: PUBLIC RECORD
-            {demoMode !== undefined && (
-              <span className="ml-2 text-[var(--ink-muted)]">
-                [{demoMode ? "ARCHIVAL DEMO BENCH" : "GEMINI FLASH BENCH"}]
-              </span>
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          <span>VOL. I — NO. 16</span>
+          <span className="hidden sm:inline text-[var(--rule)]">|</span>
+          <span>ADVERSARIAL ECONOMIC &amp; FACT TRIBUNAL</span>
+          <span className="hidden md:inline text-[var(--rule)]">|</span>
+          <span className="hidden md:inline text-[var(--forest)] font-bold">
+            {calibrationPct !== null
+              ? `JUROR CALIBRATION: ${calibrationPct}% (${jurorLedger.agreements}/${jurorLedger.totalReviewed})`
+              : "JUROR CALIBRATION: 0 REVIEWED"}
           </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {demoMode !== undefined && (
+            <span className="text-[10px] text-[var(--ink-muted)]">
+              [{demoMode ? "ARCHIVAL DEMO" : "LIVE BENCH"}]
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onOpenArchitecture}
+            className="border border-[var(--rule-dark)] px-2 py-0.5 bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--paper)] cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold tracking-wider transition-colors"
+          >
+            <Info className="w-3 h-3" />
+            HOW THE BENCH WORKS
+          </button>
           <button
             type="button"
             onClick={onToggleDarkMode}

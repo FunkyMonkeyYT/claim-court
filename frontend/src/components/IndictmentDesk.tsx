@@ -1,6 +1,7 @@
 import React from "react";
 import { Gavel } from "lucide-react";
 import { PresetClaim } from "../types";
+import { SourceProvenanceBanner } from "./SourceProvenanceBanner";
 
 interface IndictmentDeskProps {
   claimInput: string;
@@ -59,6 +60,8 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
           </button>
         </div>
       </form>
+
+      <SourceProvenanceBanner rawInput={claimInput} />
 
       {/* 4 Indexed Front-Page Briefs */}
       <div className="mt-4 pt-3 border-t border-[var(--rule)]">
