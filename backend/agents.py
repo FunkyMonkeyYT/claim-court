@@ -5,6 +5,7 @@ import os
 import re
 import time
 from collections import OrderedDict
+from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator, Generic, List, Optional, Tuple, Type, TypeVar
 import httpx
@@ -37,6 +38,7 @@ if _ENV_PATH.exists():
     load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+DEFAULT_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning:free"
 OPENING_MAX_OUTPUT_TOKENS = 4096
 VERDICT_MAX_OUTPUT_TOKENS = 1024
 COMPACT_MAX_TOKENS = 650
@@ -140,7 +142,12 @@ def _get_client() -> genai.Client | None:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key or api_key in ("your_key_here", "your_gemini_api_key_here"):
         return None
-    return genai.Client(api_key=api_key)
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(attempts=1)
+        ),
+    )
 
 
 def _get_fallback_config() -> Optional[Tuple[str, str, str]]:
@@ -150,8 +157,18 @@ def _get_fallback_config() -> Optional[Tuple[str, str, str]]:
     if not api_key or api_key in ("your_fallback_key_here", "your_key_here"):
         return None
     base_url = os.getenv("FALLBACK_BASE_URL", "https://openrouter.ai/api/v1").strip().rstrip("/")
-    model = os.getenv("FALLBACK_MODEL", "deepseek/deepseek-chat").strip()
+    model = os.getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL).strip() or DEFAULT_FALLBACK_MODEL
     return base_url, api_key, model
+
+
+def _get_fallback_engine_label(model: Optional[str] = None) -> str:
+    if _ENV_PATH.exists():
+        load_dotenv(dotenv_path=_ENV_PATH, override=False)
+    target = (model or os.getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)).strip() or DEFAULT_FALLBACK_MODEL
+    low = target.lower()
+    if "nvidia" in low or "nemotron" in low:
+        return "NVIDIA NEMOTRON"
+    return target.split("/")[-1].split(":")[0].upper()
 
 
 def _is_gemini_rate_limit(exc: Exception) -> bool:
@@ -238,12 +255,13 @@ async def _call_openrouter_fallback(
         "model": model,
         "messages": messages,
         "max_tokens": fallback_max_tokens,
+        "reasoning": {"effort": "low", "exclude": True},
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
     url = f"{base_url}/chat/completions"
-    async with httpx.AsyncClient(timeout=45.0) as client:
+    async with httpx.AsyncClient(timeout=25.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400 and "response_format" in payload:
             payload.pop("response_format", None)
@@ -336,13 +354,15 @@ async def generate_with_fallback(
         response_schema=response_schema,
         max_output_tokens=max_output_tokens,
     )
-    return content, [], "deepseek"
+    return content, [], _get_fallback_engine_label(model)
 
 
 async def _run_opening_bench(claim_text: str) -> Tuple[OpeningBench, str]:
     """Call 1: Single structured JSON call returning all 5 opening courtroom briefs."""
     clamped_claim = _clamp_source_text(claim_text)
+    current_date = datetime.now().strftime("%B %d, %Y")
     system_instruction = (
+        f"Current Date: {current_date}\n"
         "You are the Opening Bench of ClaimCourt, an adversarial misinformation & economic incentive tribunal (SDG 16.10). "
         "In a single structured JSON response, produce all 5 opening courtroom briefs:\n"
         "1) decomposition: core_assertion, claimed_metric_timeframe, hidden_assumption.\n"
@@ -461,7 +481,7 @@ async def stream_trial_agents(
 ) -> AsyncGenerator[str, None]:
     clamped_claim = _clamp_source_text(claim)
     docket = _docket_for_claim(clamped_claim)
-    initial_engine = "deepseek" if (_is_gemini_in_cooldown() or _get_client() is None) else "gemini"
+    initial_engine = _get_fallback_engine_label() if (_is_gemini_in_cooldown() or _get_client() is None) else "gemini"
 
     if not use_cache:
         # Bypass cache and run Call 1 directly
@@ -612,8 +632,13 @@ async def render_judicial_verdict(
             "economist": economist.model_dump(),
             "cross_examinations": [c.model_dump() for c in cross_examinations],
         }
+        current_date = datetime.now().strftime("%B %d, %Y")
+        system_instruction = (
+            f"Current Date: {current_date}\n"
+            "You are the Presiding Judge of ClaimCourt (SDG 16.10 Tribunal). "
+            "Deliver a calibrated, empirically grounded judicial opinion."
+        )
         prompt = (
-            "You are the Presiding Judge of ClaimCourt (SDG 16.10 Tribunal).\n"
             "Do NOT slap a blunt 'FALSE / DEBUNKED' label onto ambiguous questions, comparisons, or multi-factor debates.\n"
             "Choose verdict_classification from this calibrated taxonomy:\n"
             "- 'BENCHMARK SUPPORTED, OUTLIER CLAIM UNVERIFIED'\n"
@@ -630,6 +655,7 @@ async def render_judicial_verdict(
         )
         text, _, engine = await generate_with_fallback(
             prompt=prompt,
+            system_instruction=system_instruction,
             json_mode=True,
             response_schema=VerdictOutput,
             max_output_tokens=VERDICT_MAX_OUTPUT_TOKENS,

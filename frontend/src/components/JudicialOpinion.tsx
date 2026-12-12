@@ -70,8 +70,13 @@ export const JudicialOpinion: React.FC<JudicialOpinionProps> = ({
           {/* Opinion Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 mb-5 border-b-2 border-[var(--rule-dark)]">
             <div>
-              <div className="font-docket text-[11px] uppercase tracking-[0.2em] text-[var(--ink-muted)] font-bold">
-                STAGE IV • PRESIDING JUDGE&apos;S OFFICIAL OPINION • DOCKET {verdict.docket_number}
+              <div className="flex flex-wrap items-center gap-2 font-docket text-[11px] uppercase tracking-[0.2em] text-[var(--ink-muted)] font-bold">
+                <span>STAGE IV • PRESIDING JUDGE&apos;S OFFICIAL OPINION • DOCKET {verdict.docket_number}</span>
+                {verdict.engine_used && !verdict.demo_mode_used && (
+                  <span className="text-[10px] tracking-wider px-2 py-0.5 border border-[var(--rule)] text-[var(--ink-muted)]">
+                    ENGINE: {verdict.engine_used.toUpperCase()}
+                  </span>
+                )}
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-1">
                 {verdict.verdict_classification}
