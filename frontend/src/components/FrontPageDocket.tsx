@@ -221,10 +221,15 @@ export const FrontPageDocket: React.FC<FrontPageDocketProps> = ({
     <section className="py-6 space-y-8 border-b border-[var(--rule)]">
       {/* NYT-Style Front-Page Featured Dockets */}
       <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 mb-4 border-b-2 border-[var(--rule-dark)]">
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink)]">
-            Front-Page Featured Dockets
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-4 border-b-2 border-[var(--rule-dark)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink)]">
+              Front-Page Featured Dockets
+            </h2>
+            <span className="font-docket text-[10px] uppercase tracking-widest px-2 py-0.5 border border-[var(--forest)] text-[var(--forest)] font-bold">
+              ● ACTIVE BENCH • READY
+            </span>
+          </div>
           <span className="font-docket text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
             INSTANT ARCHIVAL LOAD • ZERO API CALLS • CLICK ANY DOCKET TO INSPECT
           </span>
@@ -237,7 +242,7 @@ export const FrontPageDocket: React.FC<FrontPageDocketProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => onSelectDocket(item)}
-              className={`text-left p-4 bg-[var(--paper)] hover:bg-[var(--paper-inset)] cursor-pointer transition-colors flex flex-col justify-between gap-3 ${
+              className={`group text-left p-4 bg-[var(--paper)] hover:bg-[var(--paper-inset)] hover:outline hover:outline-1 hover:outline-[var(--rule-dark)] cursor-pointer transition-colors flex flex-col justify-between gap-3 ${
                 idx >= 3 ? "lg:border-t lg:border-[var(--rule)]" : ""
               }`}
             >
@@ -259,8 +264,13 @@ export const FrontPageDocket: React.FC<FrontPageDocketProps> = ({
                 <div className="font-docket text-[10px] uppercase tracking-wider text-[var(--ink)] font-bold">
                   VERDICT: {item.verdictBadge}
                 </div>
-                <div className="font-docket text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  MECHANISM: {item.mechanism}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-docket text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    MECHANISM: {item.mechanism}
+                  </span>
+                  <span className="font-docket text-[10px] uppercase tracking-widest font-bold text-[var(--ink)] group-hover:text-[var(--crimson)] shrink-0">
+                    OPEN TRIAL →
+                  </span>
                 </div>
               </div>
             </button>

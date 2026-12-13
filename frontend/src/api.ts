@@ -199,3 +199,22 @@ export async function requestVerdict(params: {
   });
   return handleJson<VerdictResponse>(res);
 }
+
+export interface BenchCrossExamResponse {
+  question: string;
+  response: string;
+  engine_used: string;
+}
+
+export async function submitBenchCrossExamine(params: {
+  claim: string;
+  verdict_json: Record<string, unknown>;
+  question: string;
+}): Promise<BenchCrossExamResponse> {
+  const res = await fetch(`${API_BASE}/api/cross-examine`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  return handleJson<BenchCrossExamResponse>(res);
+}

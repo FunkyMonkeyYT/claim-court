@@ -39,9 +39,10 @@ if _ENV_PATH.exists():
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 DEFAULT_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning:free"
-OPENING_MAX_OUTPUT_TOKENS = 4096
-VERDICT_MAX_OUTPUT_TOKENS = 1024
-COMPACT_MAX_TOKENS = 650
+OPENING_MAX_OUTPUT_TOKENS = 2048
+VERDICT_MAX_OUTPUT_TOKENS = 650
+COMPACT_MAX_TOKENS = 350
+GEMINI_TIMEOUT_SECONDS = 10.0
 MAX_SOURCE_CHARS = 5000
 
 LOW_THINKING_CONFIG = types.ThinkingConfig(
@@ -172,12 +173,14 @@ def _get_fallback_engine_label(model: Optional[str] = None) -> str:
 
 
 def _is_gemini_rate_limit(exc: Exception) -> bool:
+    if isinstance(exc, asyncio.TimeoutError):
+        return True
     if isinstance(exc, genai_errors.APIError):
         code = getattr(exc, "code", None)
         if code in (429, 503):
             return True
     msg = str(exc).upper()
-    return "429" in msg or "503" in msg or "RESOURCE_EXHAUSTED" in msg
+    return "429" in msg or "503" in msg or "RESOURCE_EXHAUSTED" in msg or "TIMEOUT" in msg
 
 
 def _is_gemini_in_cooldown() -> bool:
@@ -261,7 +264,7 @@ async def _call_openrouter_fallback(
         payload["response_format"] = {"type": "json_object"}
 
     url = f"{base_url}/chat/completions"
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400 and "response_format" in payload:
             payload.pop("response_format", None)
@@ -314,18 +317,24 @@ async def generate_with_fallback(
                 config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
 
             try:
-                resp = await gemini_client.aio.models.generate_content(
-                    model=GEMINI_MODEL,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(**config_kwargs),
+                resp = await asyncio.wait_for(
+                    gemini_client.aio.models.generate_content(
+                        model=GEMINI_MODEL,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(**config_kwargs),
+                    ),
+                    timeout=GEMINI_TIMEOUT_SECONDS,
                 )
             except Exception as search_exc:
                 if use_search and not _is_gemini_rate_limit(search_exc):
                     config_kwargs.pop("tools", None)
-                    resp = await gemini_client.aio.models.generate_content(
-                        model=GEMINI_MODEL,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(**config_kwargs),
+                    resp = await asyncio.wait_for(
+                        gemini_client.aio.models.generate_content(
+                            model=GEMINI_MODEL,
+                            contents=prompt,
+                            config=types.GenerateContentConfig(**config_kwargs),
+                        ),
+                        timeout=GEMINI_TIMEOUT_SECONDS,
                     )
                 else:
                     raise
@@ -361,18 +370,18 @@ async def _run_opening_bench(claim_text: str) -> Tuple[OpeningBench, str]:
     """Call 1: Single structured JSON call returning all 5 opening courtroom briefs."""
     clamped_claim = _clamp_source_text(claim_text)
     current_date = datetime.now().strftime("%B %d, %Y")
+    enable_search = os.getenv("ENABLE_SEARCH_GROUNDING", "false").strip().lower() in ("1", "true", "yes")
     system_instruction = (
         f"Current Date: {current_date}\n"
-        "You are the Opening Bench of ClaimCourt, an adversarial misinformation & economic incentive tribunal (SDG 16.10). "
-        "In a single structured JSON response, produce all 5 opening courtroom briefs:\n"
+        "You are the Opening Bench of ClaimCourt (SDG 16.10). Be crisp, concise, and punchy (keep each field to 1-2 short sentences).\n"
+        "In a single JSON response, produce:\n"
         "1) decomposition: core_assertion, claimed_metric_timeframe, hidden_assumption.\n"
-        "2) advocate (Column I — Spin-Doctor): steelman the claim persuasively with headline_hook, strongest_case (2 crisp paragraphs), kernel_of_truth, persuasion_score (1-100).\n"
-        "3) auditor (Column II — Data Auditor): fact-check baselines, denominators, timeframes, and measurement definitions "
-        "(e.g. real vs. nominal, base year, fiscal/calendar quarter, per-capita scope); provide misleading_mechanism, exactly 3 audit_findings, missing_variable, and sources.\n"
-        "4) economist (Column III — Incentive Tracer): analyze Cui bono? via primary_beneficiaries, cui_bono_analysis, second_order_distortion (Cobra Effect).\n"
-        "5) mutation_chronicle: exactly 3 hops (hop_number 1..3) showing Primary Data/Event -> Context Stripped/Selective Framing -> Sensationalized Viral Claim."
+        "2) advocate: headline_hook, strongest_case (1 tight paragraph), kernel_of_truth, persuasion_score (1-100).\n"
+        "3) auditor: misleading_mechanism, exactly 3 concise audit_findings with concrete figures/definitions, missing_variable, and 2 sources.\n"
+        "4) economist: 2-3 primary_beneficiaries, concise cui_bono_analysis, second_order_distortion.\n"
+        "5) mutation_chronicle: exactly 3 short hops (hop_number 1..3: Primary Data -> Context Stripped -> Viral Claim)."
     )
-    prompt = f"Analyze this submission for the Opening Bench:\n\n{clamped_claim}"
+    prompt = f"Analyze this submission:\n\n{clamped_claim}"
 
     text, grounding_sources, engine = await generate_with_fallback(
         prompt=prompt,
@@ -380,7 +389,7 @@ async def _run_opening_bench(claim_text: str) -> Tuple[OpeningBench, str]:
         json_mode=True,
         response_schema=OpeningBench,
         max_output_tokens=OPENING_MAX_OUTPUT_TOKENS,
-        use_search=True,
+        use_search=enable_search,
     )
     bench = OpeningBench.model_validate_json(text)
 
@@ -666,3 +675,46 @@ async def render_judicial_verdict(
         return result
     except Exception:
         return get_demo_verdict(clamped_claim, user_vote, auditor.misleading_mechanism, docket), True, "gemini"
+
+
+async def cross_examine_bench(
+    claim: str,
+    verdict_json: dict,
+    question: str,
+) -> Tuple[str, str]:
+    """Stateless follow-up cross-examination grounded in the active ruling (Gemini + OpenRouter failover)."""
+    clamped_claim = _clamp_source_text(claim)
+    if is_demo_mode_forced() or not _has_any_live_provider():
+        return (
+            f"Addressing '{question[:80]}': based on the Court's ruling ({verdict_json.get('verdict_classification', 'UNVERIFIED')}), "
+            "the decisive tension lies in the omitted baseline and second-order incentives noted in the record. "
+            "Re-anchoring the statistic to primary per-capita or real-terms data resolves the discrepancy.",
+            "gemini",
+        )
+
+    try:
+        current_date = datetime.now().strftime("%B %d, %Y")
+        system_instruction = (
+            f"Current Date: {current_date}\n"
+            "You are the Presiding Bench (Judge, Data Auditor, and Economist) of ClaimCourt. "
+            "Answer the user's cross-examination question concisely in 3-4 crisp, cited sentences "
+            "grounded strictly in the active claim and ruling record."
+        )
+        prompt = (
+            f"CLAIM: {clamped_claim}\n\n"
+            f"ACTIVE RULING RECORD:\n{json.dumps(verdict_json, indent=2)[:3000]}\n\n"
+            f"QUESTION: {question.strip()}"
+        )
+        text, _, engine = await generate_with_fallback(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            json_mode=False,
+            max_output_tokens=COMPACT_MAX_TOKENS,
+        )
+        return text or "The Bench notes the question; please consult the cited primary sources in Column II.", engine
+    except Exception:
+        return (
+            "The Bench could not reach the live model for this follow-up; please refer to Column II's baseline audit "
+            "and Column III's incentive analysis above.",
+            "gemini",
+        )

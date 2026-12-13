@@ -301,6 +301,9 @@ export function App() {
                 verdict={verdict}
                 userVote={userVote}
                 jurorLedger={jurorLedger}
+                advocate={trial.advocate}
+                auditor={trial.auditor}
+                economist={trial.economist}
               />
             )}
           </>

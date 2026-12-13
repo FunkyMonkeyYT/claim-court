@@ -1,12 +1,15 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from typing import Any, Dict
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from agents import (
     cross_examine_agent,
+    cross_examine_bench,
     is_demo_mode_forced,
     open_trial_agents,
     render_judicial_verdict,
@@ -141,3 +144,23 @@ async def deliver_verdict(payload: VerdictRequest):
         docket_number=_docket_for_claim(payload.claim),
         engine_used=engine_used,
     )
+
+
+class BenchCrossExamineRequest(BaseModel):
+    claim: str = Field(..., min_length=3, max_length=4000)
+    verdict_json: Dict[str, Any] = Field(default_factory=dict)
+    question: str = Field(..., min_length=3, max_length=600)
+
+
+@app.post("/api/cross-examine")
+async def cross_examine_verdict_bench(payload: BenchCrossExamineRequest):
+    response_text, engine_used = await cross_examine_bench(
+        claim=payload.claim,
+        verdict_json=payload.verdict_json,
+        question=payload.question.strip(),
+    )
+    return {
+        "question": payload.question.strip(),
+        "response": response_text,
+        "engine_used": engine_used,
+    }

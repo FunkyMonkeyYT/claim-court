@@ -12,6 +12,21 @@ interface IndictmentDeskProps {
   activeClaim?: string;
 }
 
+const POLICY_PILLS: { label: string; claim: string }[] = [
+  {
+    label: "Rent Control Caps",
+    claim: "Strict citywide rent control caps guarantee affordable housing for all working residents.",
+  },
+  {
+    label: "Unrealized Gains Tax",
+    claim: "A wealth tax on unrealized stock gains will permanently fund universal healthcare.",
+  },
+  {
+    label: "Short-Haul Flight Ban",
+    claim: "Banning short-haul domestic flights cuts national aviation carbon emissions in half.",
+  },
+];
+
 export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
   claimInput,
   onClaimInputChange,
@@ -60,6 +75,27 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
           </button>
         </div>
       </form>
+
+      {/* 3 One-Click Controversial Policy Claim Pills */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="font-docket text-[10px] uppercase tracking-widest text-[var(--ink-muted)] font-bold">
+          TRY A CONTROVERSIAL POLICY CLAIM:
+        </span>
+        {POLICY_PILLS.map((pill) => (
+          <button
+            key={pill.label}
+            type="button"
+            disabled={isLoading}
+            onClick={() => {
+              onClaimInputChange(pill.claim);
+              onOpenTrial(pill.claim);
+            }}
+            className="border border-[var(--rule-dark)] bg-[var(--paper)] px-2.5 py-1 font-docket text-[10px] uppercase tracking-wider text-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--paper)] disabled:opacity-40 cursor-pointer transition-colors"
+          >
+            + {pill.label}
+          </button>
+        ))}
+      </div>
 
       <SourceProvenanceBanner rawInput={claimInput} />
 
