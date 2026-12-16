@@ -1,15 +1,12 @@
 import React from "react";
 import { Gavel } from "lucide-react";
-import { PresetClaim } from "../types";
 import { SourceProvenanceBanner } from "./SourceProvenanceBanner";
 
 interface IndictmentDeskProps {
   claimInput: string;
   onClaimInputChange: (value: string) => void;
   onOpenTrial: (claim: string) => void;
-  presets: PresetClaim[];
   isLoading: boolean;
-  activeClaim?: string;
 }
 
 const POLICY_PILLS: { label: string; claim: string }[] = [
@@ -31,9 +28,7 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
   claimInput,
   onClaimInputChange,
   onOpenTrial,
-  presets,
   isLoading,
-  activeClaim,
 }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,46 +93,6 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
       </div>
 
       <SourceProvenanceBanner rawInput={claimInput} />
-
-      {/* 4 Indexed Front-Page Briefs */}
-      <div className="mt-4 pt-3 border-t border-[var(--rule)]">
-        <div className="font-docket text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] mb-2.5">
-          INDEXED FRONT-PAGE BRIEFS — CLICK ANY DOCKET TO CONVENE IMMEDIATELY:
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--rule)] border border-[var(--rule)]">
-          {presets.map((preset) => {
-            const isSelected = activeClaim?.toLowerCase() === preset.claim.toLowerCase();
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
-                  onClaimInputChange(preset.claim);
-                  onOpenTrial(preset.claim);
-                }}
-                className={`text-left p-3 cursor-pointer transition-colors flex flex-col justify-between gap-2 ${
-                  isSelected
-                    ? "bg-[var(--paper-inset)] border-b-2 border-b-[var(--rule-dark)]"
-                    : "bg-[var(--paper)] hover:bg-[var(--paper-inset)]"
-                }`}
-              >
-                <div>
-                  <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--crimson)] font-bold mb-1">
-                    {preset.kicker}
-                  </div>
-                  <p className="font-editorial text-sm leading-snug text-[var(--ink)] font-medium">
-                    “{preset.claim}”
-                  </p>
-                </div>
-                <div className="font-docket text-[10px] uppercase tracking-wider text-[var(--ink-muted)] pt-1 border-t border-[var(--rule)]">
-                  FILE: {preset.tag}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </section>
   );
 };

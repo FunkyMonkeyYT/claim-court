@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   fetchDailyHeadlines,
   fetchHealth,
-  fetchPresets,
   openTrialStream,
   requestVerdict,
   submitCrossExamine,
@@ -22,40 +21,11 @@ import {
   DailyHeadlinesResponse,
   JuryVote,
   PartialTrialState,
-  PresetClaim,
   VerdictResponse,
 } from "./types";
 import { JurorLedgerState, loadJurorLedger, recordJurorDecision } from "./utils/jurorLedger";
 
-const FALLBACK_PRESETS: PresetClaim[] = [
-  {
-    id: "trade-deficit",
-    kicker: "BRIEF I • MACROECONOMICS",
-    claim: "A trade deficit automatically means a country is losing money and getting poorer.",
-    tag: "BALANCE OF PAYMENTS / CAPITAL FLOWS",
-  },
-  {
-    id: "tax-bracket-myth",
-    kicker: "BRIEF II • PERSONAL FINANCE",
-    claim: "Moving into a higher tax bracket can make your total after-tax take-home pay shrink.",
-    tag: "MARGINAL VS. EFFECTIVE RATE",
-  },
-  {
-    id: "ai-water-grid",
-    kicker: "BRIEF III • TECH & AI",
-    claim: "Every single AI query wastes a full bottle of water and directly strains the power grid.",
-    tag: "PER-QUERY VS. AGGREGATE SCALE",
-  },
-  {
-    id: "ten-percent-brain",
-    kicker: "BRIEF IV • EVERYDAY SCIENCE",
-    claim: "Humans only use 10% of their brain at any given time.",
-    tag: "NEUROLOGY MYTH / FUNCTIONAL MAPPING",
-  },
-];
-
 export function App() {
-  const [presets, setPresets] = useState<PresetClaim[]>(FALLBACK_PRESETS);
   const [dailyWire, setDailyWire] = useState<DailyHeadlinesResponse | null>(null);
   const [isRefreshingWire, setIsRefreshingWire] = useState(false);
   const [claimInput, setClaimInput] = useState<string>("");
@@ -108,11 +78,6 @@ export function App() {
   useEffect(() => {
     fetchHealth()
       .then((h) => setDemoMode(h.demo_mode))
-      .catch(() => {});
-    fetchPresets()
-      .then((p) => {
-        if (p && p.length > 0) setPresets(p);
-      })
       .catch(() => {});
     loadDailyWire(false);
   }, []);
@@ -256,9 +221,7 @@ export function App() {
           claimInput={claimInput}
           onClaimInputChange={setClaimInput}
           onOpenTrial={handleOpenTrial}
-          presets={presets}
           isLoading={isOpeningTrial}
-          activeClaim={trial?.claim}
         />
 
         {errorMsg && (
