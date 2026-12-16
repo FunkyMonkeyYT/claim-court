@@ -15,6 +15,7 @@ from agents import (
     render_judicial_verdict,
     stream_trial_agents,
 )
+from headlines import DailyHeadlinesResponse, get_daily_headlines
 from mock_data import PRESET_CLAIMS, _docket_for_claim
 from models import (
     CrossExamineRequest,
@@ -69,6 +70,11 @@ async def health():
 @app.get("/api/presets")
 async def get_presets():
     return {"presets": PRESET_CLAIMS}
+
+
+@app.get("/api/headlines", response_model=DailyHeadlinesResponse)
+async def get_headlines(force: bool = False):
+    return await get_daily_headlines(force_refresh=force)
 
 
 @app.post("/api/trial/open", response_model=TrialOpenResponse)

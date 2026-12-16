@@ -96,3 +96,20 @@ export interface VerdictResponse {
   corrected_framing: string;
   jury_comparison: string;
 }
+
+export interface DailyHeadline {
+  id: string;
+  scope: "NATIONAL" | "INTERNATIONAL";
+  section: string;
+  outlet: string;
+  title: string;
+  url: string;
+  published: string;
+}
+
+export interface DailyHeadlinesResponse {
+  date: string;
+  refreshed_at: string;
+  cached: boolean;
+  headlines: DailyHeadline[];
+}

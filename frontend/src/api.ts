@@ -4,6 +4,7 @@ import {
   AuditorOutput,
   ClaimDecomposition,
   CrossExamEntry,
+  DailyHeadlinesResponse,
   EconomistOutput,
   JuryVote,
   MutationHop,
@@ -50,6 +51,11 @@ export async function fetchPresets(): Promise<PresetClaim[]> {
   const res = await fetch(`${API_BASE}/api/presets`);
   const data = await handleJson<{ presets: PresetClaim[] }>(res);
   return data.presets;
+}
+
+export async function fetchDailyHeadlines(force = false): Promise<DailyHeadlinesResponse> {
+  const res = await fetch(`${API_BASE}/api/headlines${force ? "?force=true" : ""}`);
+  return handleJson<DailyHeadlinesResponse>(res);
 }
 
 export async function openTrial(claim: string, useCache = true): Promise<TrialOpenResponse> {

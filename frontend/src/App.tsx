@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  fetchDailyHeadlines,
   fetchHealth,
   fetchPresets,
   openTrialStream,
@@ -17,6 +18,8 @@ import { ThreeColumnTrial } from "./components/ThreeColumnTrial";
 import {
   AgentKey,
   CrossExamEntry,
+  DailyHeadline,
+  DailyHeadlinesResponse,
   JuryVote,
   PartialTrialState,
   PresetClaim,
@@ -53,6 +56,8 @@ const FALLBACK_PRESETS: PresetClaim[] = [
 
 export function App() {
   const [presets, setPresets] = useState<PresetClaim[]>(FALLBACK_PRESETS);
+  const [dailyWire, setDailyWire] = useState<DailyHeadlinesResponse | null>(null);
+  const [isRefreshingWire, setIsRefreshingWire] = useState(false);
   const [claimInput, setClaimInput] = useState<string>("");
   const [demoMode, setDemoMode] = useState<boolean | undefined>(undefined);
   const [showArchitecture, setShowArchitecture] = useState(false);
@@ -92,6 +97,14 @@ export function App() {
   const [verdict, setVerdict] = useState<VerdictResponse | null>(null);
   const [isRenderingVerdict, setIsRenderingVerdict] = useState(false);
 
+  const loadDailyWire = (force = false) => {
+    setIsRefreshingWire(true);
+    fetchDailyHeadlines(force)
+      .then((res) => setDailyWire(res))
+      .catch(() => {})
+      .finally(() => setIsRefreshingWire(false));
+  };
+
   useEffect(() => {
     fetchHealth()
       .then((h) => setDemoMode(h.demo_mode))
@@ -101,6 +114,7 @@ export function App() {
         if (p && p.length > 0) setPresets(p);
       })
       .catch(() => {});
+    loadDailyWire(false);
   }, []);
 
   const handleOpenTrial = async (rawClaim: string) => {
@@ -173,6 +187,12 @@ export function App() {
       return;
     }
     handleOpenTrial(docket.claim);
+  };
+
+  const handleSelectHeadline = (headline: DailyHeadline) => {
+    const input = headline.url || headline.title;
+    setClaimInput(input);
+    handleOpenTrial(input);
   };
 
   const trialColumnsReady = Boolean(trial?.advocate && trial?.auditor && trial?.economist);
@@ -273,6 +293,10 @@ export function App() {
         {!isOpeningTrial && !trial && (
           <FrontPageDocket
             onSelectDocket={handleSelectFeaturedDocket}
+            onSelectHeadline={handleSelectHeadline}
+            dailyWire={dailyWire}
+            isRefreshingWire={isRefreshingWire}
+            onRefreshWire={() => loadDailyWire(true)}
             isLoading={isOpeningTrial}
           />
         )}
