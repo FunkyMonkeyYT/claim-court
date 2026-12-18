@@ -52,9 +52,21 @@ class OpeningBench(BaseModel):
     mutation_chronicle: List[MutationHop] = Field(..., min_length=3, max_length=3)
 
 
+class GroundedAuditBundle(BaseModel):
+    decomposition: ClaimDecomposition
+    auditor: AuditorOutput
+    mutation_chronicle: List[MutationHop] = Field(..., min_length=3, max_length=3)
+
+
+class AdversarialBriefBundle(BaseModel):
+    advocate: AdvocateOutput
+    economist: EconomistOutput
+
+
 class TrialOpenRequest(BaseModel):
     claim: str = Field(..., min_length=5, max_length=4000)
     use_cache: bool = Field(default=True, description="Use instant cache for preset/repeated claims")
+    preferred_engine: Literal["gemini", "nemotron"] = Field(default="gemini")
 
 
 class TrialOpenResponse(BaseModel):
@@ -102,6 +114,7 @@ class VerdictRequest(BaseModel):
     auditor: AuditorOutput
     economist: EconomistOutput
     cross_examinations: List[CrossExamEntry] = Field(default_factory=list)
+    preferred_engine: Literal["gemini", "nemotron"] = Field(default="gemini")
 
 
 class VerdictOutput(BaseModel):

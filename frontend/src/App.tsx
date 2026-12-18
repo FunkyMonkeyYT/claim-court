@@ -21,6 +21,7 @@ import {
   DailyHeadlinesResponse,
   JuryVote,
   PartialTrialState,
+  PreferredEngine,
   VerdictResponse,
 } from "./types";
 import { JurorLedgerState, loadJurorLedger, recordJurorDecision } from "./utils/jurorLedger";
@@ -29,6 +30,7 @@ export function App() {
   const [dailyWire, setDailyWire] = useState<DailyHeadlinesResponse | null>(null);
   const [isRefreshingWire, setIsRefreshingWire] = useState(false);
   const [claimInput, setClaimInput] = useState<string>("");
+  const [selectedEngine, setSelectedEngine] = useState<PreferredEngine>("gemini");
   const [demoMode, setDemoMode] = useState<boolean | undefined>(undefined);
   const [showArchitecture, setShowArchitecture] = useState(false);
   const [jurorLedger, setJurorLedger] = useState<JurorLedgerState>(() => loadJurorLedger());
@@ -133,7 +135,7 @@ export function App() {
           }
           setIsOpeningTrial(false);
         },
-      });
+      }, selectedEngine);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to convene tribunal.");
     } finally {
@@ -195,6 +197,7 @@ export function App() {
         auditor: trial.auditor,
         economist: trial.economist,
         cross_examinations: crossExams,
+        preferred_engine: selectedEngine,
       });
       setVerdict(res);
       setJurorLedger(recordJurorDecision(res.docket_number, userVote, res.context_integrity_score));
@@ -222,6 +225,8 @@ export function App() {
           onClaimInputChange={setClaimInput}
           onOpenTrial={handleOpenTrial}
           isLoading={isOpeningTrial}
+          selectedEngine={selectedEngine}
+          onSelectEngine={setSelectedEngine}
         />
 
         {errorMsg && (
@@ -291,6 +296,7 @@ export function App() {
                 advocate={trial.advocate}
                 auditor={trial.auditor}
                 economist={trial.economist}
+                selectedEngine={selectedEngine}
               />
             )}
           </>

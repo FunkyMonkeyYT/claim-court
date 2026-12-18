@@ -8,6 +8,7 @@ import {
   EconomistOutput,
   JuryVote,
   MutationHop,
+  PreferredEngine,
   PresetClaim,
   TrialOpenResponse,
   VerdictResponse,
@@ -58,11 +59,15 @@ export async function fetchDailyHeadlines(force = false): Promise<DailyHeadlines
   return handleJson<DailyHeadlinesResponse>(res);
 }
 
-export async function openTrial(claim: string, useCache = true): Promise<TrialOpenResponse> {
+export async function openTrial(
+  claim: string,
+  useCache = true,
+  preferredEngine: PreferredEngine = "gemini"
+): Promise<TrialOpenResponse> {
   const res = await fetch(`${API_BASE}/api/trial/open`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ claim, use_cache: useCache }),
+    body: JSON.stringify({ claim, use_cache: useCache, preferred_engine: preferredEngine }),
   });
   return handleJson<TrialOpenResponse>(res);
 }
@@ -89,12 +94,13 @@ export interface StreamTrialHandlers {
 export async function openTrialStream(
   claim: string,
   useCache: boolean,
-  handlers: StreamTrialHandlers
+  handlers: StreamTrialHandlers,
+  preferredEngine: PreferredEngine = "gemini"
 ): Promise<void> {
   const res = await fetch(`${API_BASE}/api/trial/open/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ claim, use_cache: useCache }),
+    body: JSON.stringify({ claim, use_cache: useCache, preferred_engine: preferredEngine }),
   });
 
   if (res.status === 422) {
@@ -102,7 +108,7 @@ export async function openTrialStream(
   }
 
   if (!res.ok || !res.body) {
-    const fallback = await openTrial(claim, useCache);
+    const fallback = await openTrial(claim, useCache, preferredEngine);
     handlers.onMeta({
       docket_number: fallback.docket_number,
       claim: fallback.claim,
@@ -186,6 +192,7 @@ export async function requestVerdict(params: {
   auditor: AuditorOutput;
   economist: EconomistOutput;
   cross_examinations: CrossExamEntry[];
+  preferred_engine?: PreferredEngine;
 }): Promise<VerdictResponse> {
   const res = await fetch(`${API_BASE}/api/trial/verdict`, {
     method: "POST",
@@ -196,6 +203,7 @@ export async function requestVerdict(params: {
       advocate: params.advocate,
       auditor: params.auditor,
       economist: params.economist,
+      preferred_engine: params.preferred_engine || "gemini",
       cross_examinations: params.cross_examinations.map((c) => ({
         agent: c.agent,
         question: c.question,
@@ -216,6 +224,7 @@ export async function submitBenchCrossExamine(params: {
   claim: string;
   verdict_json: Record<string, unknown>;
   question: string;
+  preferred_engine?: PreferredEngine;
 }): Promise<BenchCrossExamResponse> {
   const res = await fetch(`${API_BASE}/api/cross-examine`, {
     method: "POST",

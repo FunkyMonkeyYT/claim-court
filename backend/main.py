@@ -87,6 +87,7 @@ async def open_trial(payload: TrialOpenRequest):
     return await open_trial_agents(
         resolved.claim_text,
         use_cache=payload.use_cache,
+        preferred_engine=payload.preferred_engine,
         source_url=resolved.source_url,
         source_title=resolved.source_title,
         source_author=resolved.source_author,
@@ -104,6 +105,7 @@ async def open_trial_stream(payload: TrialOpenRequest):
         stream_trial_agents(
             resolved.claim_text,
             use_cache=payload.use_cache,
+            preferred_engine=payload.preferred_engine,
             source_url=resolved.source_url,
             source_title=resolved.source_title,
             source_author=resolved.source_author,
@@ -143,6 +145,7 @@ async def deliver_verdict(payload: VerdictRequest):
         auditor=payload.auditor,
         economist=payload.economist,
         cross_examinations=payload.cross_examinations,
+        preferred_engine=payload.preferred_engine,
     )
     return VerdictResponse(
         **verdict.model_dump(),
@@ -156,6 +159,7 @@ class BenchCrossExamineRequest(BaseModel):
     claim: str = Field(..., min_length=3, max_length=4000)
     verdict_json: Dict[str, Any] = Field(default_factory=dict)
     question: str = Field(..., min_length=3, max_length=600)
+    preferred_engine: str = "gemini"
 
 
 @app.post("/api/cross-examine")
@@ -164,6 +168,7 @@ async def cross_examine_verdict_bench(payload: BenchCrossExamineRequest):
         claim=payload.claim,
         verdict_json=payload.verdict_json,
         question=payload.question.strip(),
+        preferred_engine=payload.preferred_engine,
     )
     return {
         "question": payload.question.strip(),

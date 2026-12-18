@@ -1,5 +1,6 @@
 import React from "react";
 import { Gavel } from "lucide-react";
+import { PreferredEngine } from "../types";
 import { SourceProvenanceBanner } from "./SourceProvenanceBanner";
 
 interface IndictmentDeskProps {
@@ -7,6 +8,8 @@ interface IndictmentDeskProps {
   onClaimInputChange: (value: string) => void;
   onOpenTrial: (claim: string) => void;
   isLoading: boolean;
+  selectedEngine: PreferredEngine;
+  onSelectEngine: (engine: PreferredEngine) => void;
 }
 
 const POLICY_PILLS: { label: string; claim: string }[] = [
@@ -29,6 +32,8 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
   onClaimInputChange,
   onOpenTrial,
   isLoading,
+  selectedEngine,
+  onSelectEngine,
 }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +75,43 @@ export const IndictmentDesk: React.FC<IndictmentDeskProps> = ({
           </button>
         </div>
       </form>
+
+      {/* AI Model Switch right below input box */}
+      <div className="mt-3 border border-[var(--rule)] bg-[var(--paper-inset)] px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span className="font-docket text-[10px] uppercase tracking-widest text-[var(--ink-muted)] font-bold">
+          AI BENCH MODEL:
+        </span>
+        <div className="flex flex-col sm:flex-row gap-2 flex-1 sm:justify-end">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => onSelectEngine("gemini")}
+            className={`px-3 py-1.5 border text-left font-docket text-[10px] uppercase tracking-wider cursor-pointer transition-colors ${
+              selectedEngine === "gemini"
+                ? "bg-[var(--ink)] text-[var(--paper)] border-[var(--ink)] font-bold"
+                : "bg-[var(--paper)] text-[var(--ink)] border-[var(--rule-dark)] hover:opacity-85"
+            }`}
+          >
+            {selectedEngine === "gemini" ? "■ " : "□ "}
+            GEMINI <span className="opacity-80 normal-case">(Faster answers, lower limit)</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => onSelectEngine("nemotron")}
+            className={`px-3 py-1.5 border text-left font-docket text-[10px] uppercase tracking-wider cursor-pointer transition-colors ${
+              selectedEngine === "nemotron"
+                ? "bg-[var(--ink)] text-[var(--paper)] border-[var(--ink)] font-bold"
+                : "bg-[var(--paper)] text-[var(--ink)] border-[var(--rule-dark)] hover:opacity-85"
+            }`}
+          >
+            {selectedEngine === "nemotron" ? "■ " : "□ "}
+            NVIDIA NEMOTRON — BETTER ANSWERS{" "}
+            <span className="opacity-80 normal-case">(Slower answers, more information)</span>
+          </button>
+        </div>
+      </div>
 
       {/* 3 One-Click Controversial Policy Claim Pills */}
       <div className="mt-3 flex flex-wrap items-center gap-2">

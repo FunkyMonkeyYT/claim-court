@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Check, Copy, ExternalLink, FileText, MessageSquare, Search } from "lucide-react";
 import { submitBenchCrossExamine } from "../api";
 import { buildVerifySearchLinks } from "../data/credibleSources";
-import { AdvocateOutput, AuditorOutput, EconomistOutput, JuryVote, VerdictResponse } from "../types";
+import { AdvocateOutput, AuditorOutput, EconomistOutput, JuryVote, PreferredEngine, VerdictResponse } from "../types";
 import { JurorLedgerState, scoreToBenchCategory, voteDisplayLabel } from "../utils/jurorLedger";
 import { FramingRadar } from "./FramingRadar";
 
@@ -14,6 +14,7 @@ interface JudicialOpinionProps {
   advocate?: AdvocateOutput;
   auditor?: AuditorOutput;
   economist?: EconomistOutput;
+  selectedEngine: PreferredEngine;
 }
 
 interface BenchQAEntry {
@@ -36,6 +37,7 @@ export const JudicialOpinion: React.FC<JudicialOpinionProps> = ({
   advocate,
   auditor,
   economist,
+  selectedEngine,
 }) => {
   const [copiedClipping, setCopiedClipping] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
@@ -123,6 +125,7 @@ export const JudicialOpinion: React.FC<JudicialOpinionProps> = ({
           second_order_distortion: economist?.second_order_distortion,
         },
         question: q,
+        preferred_engine: selectedEngine,
       });
       setBenchTranscript((prev) => [...prev, res]);
     } catch (err) {

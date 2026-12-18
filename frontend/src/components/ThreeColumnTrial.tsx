@@ -17,6 +17,41 @@ const SettingTypeNotice: React.FC<{ label: string }> = ({ label }) => (
   </div>
 );
 
+function getMechanismTone(mechanism: string): {
+  border: string;
+  text: string;
+  bg: string;
+} {
+  const m = mechanism.toLowerCase();
+  const isMisleading =
+    /false|fabricated|contradicted|misleading|fallacy|trick|trap|cherry|conflation|blindspot|myth|error|distortion|manipulation|manipulative/.test(
+      m
+    );
+  const isAccurate =
+    !isMisleading &&
+    /substantially accurate|accurate|verified|corroborated|supported|true premise/.test(m);
+
+  if (isAccurate) {
+    return {
+      border: "border-[var(--forest)]",
+      text: "text-[var(--forest)]",
+      bg: "var(--forest-bg)",
+    };
+  }
+  if (isMisleading) {
+    return {
+      border: "border-[var(--crimson)]",
+      text: "text-[var(--crimson)]",
+      bg: "var(--crimson-bg)",
+    };
+  }
+  return {
+    border: "border-[var(--amber)]",
+    text: "text-[var(--amber)]",
+    bg: "var(--amber-bg)",
+  };
+}
+
 export const ThreeColumnTrial: React.FC<ThreeColumnTrialProps> = ({ trial }) => {
   const { decomposition, advocate, auditor, economist } = trial;
   const advocateParagraphs = advocate ? advocate.strongest_case.split(/\n\n+/).filter(Boolean) : [];
@@ -164,17 +199,22 @@ export const ThreeColumnTrial: React.FC<ThreeColumnTrialProps> = ({ trial }) => 
               <SettingTypeNotice label="Auditing baselines, denominators & primary releases..." />
             ) : (
               <>
-                <div
-                  className="border border-[var(--crimson)] px-3 py-2 mb-4"
-                  style={{ backgroundColor: "var(--crimson-bg)" }}
-                >
-                  <div className="font-docket text-[10px] uppercase tracking-widest text-[var(--crimson)] font-bold">
-                    DETECTED MECHANISM
-                  </div>
-                  <div className="font-display text-lg font-bold text-[var(--crimson)] leading-tight mt-0.5">
-                    {auditor.misleading_mechanism}
-                  </div>
-                </div>
+                {(() => {
+                  const tone = getMechanismTone(auditor.misleading_mechanism);
+                  return (
+                    <div
+                      className={`border ${tone.border} px-3 py-2 mb-4`}
+                      style={{ backgroundColor: tone.bg }}
+                    >
+                      <div className={`font-docket text-[10px] uppercase tracking-widest ${tone.text} font-bold`}>
+                        DETECTED MECHANISM
+                      </div>
+                      <div className={`font-display text-lg font-bold ${tone.text} leading-tight mt-0.5`}>
+                        {auditor.misleading_mechanism}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <ul className="space-y-2.5 mb-4">
                   {auditor.audit_findings.map((finding, idx) => (

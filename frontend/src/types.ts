@@ -78,6 +78,7 @@ export interface PartialTrialState {
 
 export type AgentKey = "advocate" | "auditor" | "economist";
 export type JuryVote = "Plausible" | "Needs Context" | "Manipulative";
+export type PreferredEngine = "gemini" | "nemotron";
 
 export interface CrossExamEntry {
   agent: AgentKey;

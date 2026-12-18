@@ -11,6 +11,8 @@
   --crimson-bg: rgba(139, 30, 30, 0.06);
   --forest: #1B4332;
   --forest-bg: rgba(27, 67, 50, 0.06);
+  --amber: #8A5A00;
+  --amber-bg: rgba(138, 90, 0, 0.08);
   --cream: #EDE6D6;
 }
 
@@ -25,6 +27,8 @@
   --crimson-bg: rgba(217, 107, 98, 0.11);
   --forest: #73B896;
   --forest-bg: rgba(115, 184, 150, 0.11);
+  --amber: #E0B44C;
+  --amber-bg: rgba(224, 180, 76, 0.11);
   --cream: #EDE6D6;
 }
 
